@@ -21,6 +21,11 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
 
     boolean existsByEmail(String email);
 
+    /** Numéro de connexion normalisé (+223XXXXXXXX), unique. */
+    Optional<Utilisateur> findByIdentifiantTelephone(String identifiantTelephone);
+
+    boolean existsByIdentifiantTelephone(String identifiantTelephone);
+
     /** Le téléphone n'est pas unique : plusieurs comptes peuvent correspondre. */
     List<Utilisateur> findByTelephone(String telephone);
 

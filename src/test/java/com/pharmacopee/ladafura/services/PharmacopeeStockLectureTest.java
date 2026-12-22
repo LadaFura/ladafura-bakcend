@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,27 @@ class PharmacopeeStockLectureTest {
     private Lot lotPerimantDans(long jours) {
         return Lot.builder().id(jours).disponibiliteProduit(fiche).numeroLot("L" + jours)
                 .datePeremption(LocalDate.now().plusDays(jours)).quantiteInitiale(10).quantiteRestante(4).build();
+    }
+
+    @Test
+    @DisplayName("GET /stock/{produitId} - renvoie la photo du produit du catalogue")
+    void photoDuProduit() {
+        pharmacopeeCourante();
+        Produit tisane = Produit.builder().id(7L).nom("Tisane de kinkéliba").photoUrl("/uploads/produits/kinkeliba.jpg").build();
+        when(disponibiliteProduitRepository.findByPharmacopeeIdAndProduitId(PHARMACOPEE_ID, 7L))
+                .thenReturn(Optional.of(DisponibiliteProduit.builder().id(70L).produit(tisane).quantiteStock(3).build()));
+
+        assertThat(service.getStockByProduit(7L).getPhotoUrl()).isEqualTo("/uploads/produits/kinkeliba.jpg");
+    }
+
+    @Test
+    @DisplayName("GET /stock/{produitId} - un produit sans photo renvoie une photo nulle")
+    void produitSansPhoto() {
+        pharmacopeeCourante();
+        when(disponibiliteProduitRepository.findByPharmacopeeIdAndProduitId(PHARMACOPEE_ID, 5L))
+                .thenReturn(Optional.of(fiche));
+
+        assertThat(service.getStockByProduit(5L).getPhotoUrl()).isNull();
     }
 
     @Test

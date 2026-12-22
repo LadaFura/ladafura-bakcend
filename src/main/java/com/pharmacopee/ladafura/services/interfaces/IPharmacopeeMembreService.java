@@ -3,6 +3,7 @@ package com.pharmacopee.ladafura.services.interfaces;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.pharmacopee.ladafura.dto.auth.ReinitialiserCodeRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.CreerMembreRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.InviterMembreRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.MembreResponse;
@@ -30,6 +31,12 @@ public interface IPharmacopeeMembreService {
     MembreResponse reactiver(Long id);
 
     MembreResponse retirer(Long id);
+
+    /**
+     * Attribue un code provisoire à un membre actif qui a oublié le sien (permission MEMBRES_GERER).
+     * Refusé pour le propriétaire et pour un compte utilisé en dehors de cette pharmacopée.
+     */
+    void reinitialiserCode(Long id, ReinitialiserCodeRequest request);
 
     /** Réservé au propriétaire actuel de la pharmacopée. */
     MembreResponse transfererPropriete(TransfertProprieteRequest request);

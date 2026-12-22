@@ -3,6 +3,8 @@ package com.pharmacopee.ladafura.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -36,6 +38,8 @@ import com.pharmacopee.ladafura.dto.pharmacopee.membre.ModifierRolesMembreReques
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.TransfertProprieteRequest;
 import com.pharmacopee.ladafura.enums.MotifSuspensionMembre;
 import com.pharmacopee.ladafura.enums.StatutMembre;
+import com.pharmacopee.ladafura.enums.Role;
+import com.pharmacopee.ladafura.dto.auth.ReinitialiserCodeRequest;
 import com.pharmacopee.ladafura.enums.TypeActionAudit;
 import com.pharmacopee.ladafura.exceptions.BadRequestException;
 import com.pharmacopee.ladafura.exceptions.ConflictException;
@@ -48,7 +52,7 @@ import com.pharmacopee.ladafura.repository.PharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.RolePharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.UtilisateurRepository;
 import com.pharmacopee.ladafura.services.impl.PharmacopeeMembreServiceImpl;
-import com.pharmacopee.ladafura.services.interfaces.IFirebaseAuthService;
+import com.pharmacopee.ladafura.services.interfaces.IConnexionTelephoneService;
 import com.pharmacopee.ladafura.services.interfaces.IJournalAuditService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeAuthService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeContexteService;
@@ -65,7 +69,7 @@ class PharmacopeeMembreServiceImplTest {
     @Mock private IPharmacopeeQuotaService quotaService;
     @Mock private IJournalAuditService journalAuditService;
     @Mock private IPharmacopeeAuthService pharmacopeeAuthService;
-    @Mock private IFirebaseAuthService firebaseAuthService;
+    @Mock private IConnexionTelephoneService connexionService;
     @Mock private MembrePharmacopeeRepository membreRepository;
     @Mock private AttributionRolePharmacopeeRepository attributionRepository;
     @Mock private RolePharmacopeeRepository roleRepository;
@@ -202,43 +206,113 @@ class PharmacopeeMembreServiceImplTest {
     }
 
     private static CreerMembreRequest creation() {
-        return CreerMembreRequest.builder().nom("Sissoko").prenom("Awa").email("awa@gmail.com").telephone("70")
-                .motDePasse("secret12").roleIds(List.of(ROLE_ID)).build();
+        return CreerMembreRequest.builder().nom("Sissoko").prenom("Awa").email("awa@gmail.com").telephone("70 00 00 01")
+                .codeProvisoire("915204").roleIds(List.of(ROLE_ID)).build();
     }
 
     @Test
-    @DisplayName("création directe : compte Firebase, membre ACTIF, aucun mot de passe en base")
+    @DisplayName("création directe : numéro de connexion et code provisoire, membre ACTIF, aucun compte Firebase")
     void creationDirecte() {
         when(utilisateurRepository.existsByEmail("awa@gmail.com")).thenReturn(false);
-        when(firebaseAuthService.createUser("awa@gmail.com", "secret12", "Awa Sissoko")).thenReturn("uid-1");
         when(utilisateurRepository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> i.getArgument(0));
 
         MembreResponse reponse = service.creer(creation());
 
         assertThat(reponse.getStatut()).isEqualTo(StatutMembre.ACTIF);
-        verify(utilisateurRepository).saveAndFlush(Mockito.argThat(u -> u.getMotDePasse() == null && "uid-1".equals(u.getFirebaseUid())));
+        verify(connexionService).attribuerIdentifiants(any(Utilisateur.class), eq("70 00 00 01"), eq("915204"), eq(true));
+        verify(utilisateurRepository).saveAndFlush(Mockito.argThat(u -> u.getFirebaseUid() == null && u.getRole() == Role.PHARMACOPEE));
     }
 
     @Test
-    @DisplayName("offre gratuite : le quota bloque la création avant Firebase")
+    @DisplayName("création directe : l'e-mail est facultatif")
+    void creationSansEmail() {
+        CreerMembreRequest demande = creation();
+        demande.setEmail("  ");
+        when(utilisateurRepository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.creer(demande);
+
+        verify(utilisateurRepository, never()).existsByEmail(any());
+        verify(utilisateurRepository).saveAndFlush(Mockito.argThat(u -> u.getEmail() == null));
+    }
+
+    @Test
+    @DisplayName("offre gratuite : le quota bloque la création avant l'attribution des identifiants")
     void quotaGratuit() {
         when(utilisateurRepository.existsByEmail("awa@gmail.com")).thenReturn(false);
         doThrow(new QuotaExceededException("limite")).when(quotaService)
                 .verifierQuota(PHARMACOPEE_ID, IPharmacopeeQuotaService.MAX_UTILISATEURS_ACTIFS);
 
         assertThatThrownBy(() -> service.creer(creation())).isInstanceOf(QuotaExceededException.class);
-        verify(firebaseAuthService, never()).createUser(any(), any(), any());
+        verify(connexionService, never()).attribuerIdentifiants(any(), any(), any(), anyBoolean());
+    }
+
+    // Remplace l'ancien test de compensation Firebase : plus aucun compte externe n'est créé.
+    @Test
+    @DisplayName("création directe : un numéro déjà utilisé est refusé, rien n'est enregistré")
+    void numeroDejaUtilise() {
+        when(utilisateurRepository.existsByEmail("awa@gmail.com")).thenReturn(false);
+        doThrow(new ConflictException("Un compte utilise déjà ce numéro de téléphone pour se connecter."))
+                .when(connexionService).attribuerIdentifiants(any(), any(), any(), anyBoolean());
+
+        assertThatThrownBy(() -> service.creer(creation())).isInstanceOf(ConflictException.class);
+        verify(utilisateurRepository, never()).saveAndFlush(any());
+    }
+
+    private static final ReinitialiserCodeRequest CODE_PROVISOIRE = new ReinitialiserCodeRequest("915204");
+
+    private MembrePharmacopee vendeurDeLOfficine(long adhesions) {
+        MembrePharmacopee m = membre(10L, StatutMembre.ACTIF);
+        m.getUtilisateur().setRole(Role.PHARMACOPEE);
+        lenient().when(membreRepository.countByUtilisateurIdAndStatutIn(eq(10L), any())).thenReturn(adhesions);
+        return m;
     }
 
     @Test
-    @DisplayName("si l'enregistrement échoue, le compte Firebase est supprimé")
-    void compensationFirebase() {
-        when(utilisateurRepository.existsByEmail("awa@gmail.com")).thenReturn(false);
-        when(firebaseAuthService.createUser(any(), any(), any())).thenReturn("uid-1");
-        when(utilisateurRepository.saveAndFlush(any(Utilisateur.class))).thenThrow(new IllegalStateException("base"));
+    @DisplayName("POST /membres/{id}/reinitialiser-code - le gérant donne un code provisoire à son vendeur")
+    void reinitialisationDuCode() {
+        MembrePharmacopee m = vendeurDeLOfficine(1L);
 
-        assertThatThrownBy(() -> service.creer(creation())).isInstanceOf(IllegalStateException.class);
-        verify(firebaseAuthService).deleteUser("uid-1");
+        service.reinitialiserCode(10L, CODE_PROVISOIRE);
+
+        verify(connexionService).reinitialiserCode(m.getUtilisateur(), "915204");
+        verify(journalAuditService).tracer(Mockito.argThat(e -> e.action() == TypeActionAudit.CODE_CONNEXION_REINITIALISE));
+    }
+
+    @Test
+    @DisplayName("réinitialisation refusée : compte aussi membre d'une autre pharmacopée")
+    void reinitialisationCompteMultiOfficines() {
+        vendeurDeLOfficine(2L);
+
+        assertThatThrownBy(() -> service.reinitialiserCode(10L, CODE_PROVISOIRE)).isInstanceOf(ForbiddenException.class);
+        verify(connexionService, never()).reinitialiserCode(any(), any());
+    }
+
+    @Test
+    @DisplayName("réinitialisation refusée : compte citoyen invité")
+    void reinitialisationCompteCitoyen() {
+        vendeurDeLOfficine(1L).getUtilisateur().setRole(Role.POPULATION);
+
+        assertThatThrownBy(() -> service.reinitialiserCode(10L, CODE_PROVISOIRE)).isInstanceOf(ForbiddenException.class);
+        verify(connexionService, never()).reinitialiserCode(any(), any());
+    }
+
+    @Test
+    @DisplayName("réinitialisation refusée : gérant propriétaire")
+    void reinitialisationProprietaire() {
+        vendeurDeLOfficine(1L).setEstProprietaire(true);
+
+        assertThatThrownBy(() -> service.reinitialiserCode(10L, CODE_PROVISOIRE)).isInstanceOf(ForbiddenException.class);
+        verify(connexionService, never()).reinitialiserCode(any(), any());
+    }
+
+    @Test
+    @DisplayName("réinitialisation : un membre d'une autre pharmacopée n'est pas trouvé")
+    void reinitialisationAutrePharmacopee() {
+        when(membreRepository.findByIdAndPharmacopeeId(77L, PHARMACOPEE_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.reinitialiserCode(77L, CODE_PROVISOIRE)).isInstanceOf(ResourceNotFoundException.class);
+        verify(connexionService, never()).reinitialiserCode(any(), any());
     }
 
     @Test

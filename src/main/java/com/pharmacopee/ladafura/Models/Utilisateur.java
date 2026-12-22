@@ -38,15 +38,36 @@ public class Utilisateur {
     @Column(nullable = false)
     private String prenom;
 
-    @Column(nullable = false, unique = true)
+    /** Facultatif depuis la connexion par téléphone : un vendeur peut ne pas avoir d'adresse e-mail. */
+    @Column(unique = true)
     private String email;
 
     @Column(unique = true, length = 128)
     private String firebaseUid;
 
+    /** Empreinte BCrypt du code secret de connexion. Jamais le code en clair, jamais exposée dans un DTO. */
     private String motDePasse;
 
+    /** Téléphone de contact, libre et non unique (les sources partagent parfois un numéro). */
     private String telephone;
+
+    /**
+     * Numéro de connexion normalisé (+223 suivi de 8 chiffres), unique.
+     * Distinct du téléphone de contact : seuls les comptes qui se connectent en ont un.
+     */
+    @Column(unique = true, length = 20)
+    private String identifiantTelephone;
+
+    /** Code attribué par un gérant ou un administrateur : à remplacer avant toute autre opération. */
+    @Column(nullable = false)
+    private boolean codeProvisoire;
+
+    /** Codes erronés consécutifs depuis la dernière connexion réussie. */
+    @Column(nullable = false)
+    private int echecsConnexion;
+
+    /** Fin du blocage après trop de codes erronés ; null si le compte n'est pas bloqué. */
+    private LocalDateTime bloqueJusqua;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

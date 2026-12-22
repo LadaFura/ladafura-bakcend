@@ -17,6 +17,7 @@ import com.pharmacopee.ladafura.Models.Collecte;
 import com.pharmacopee.ladafura.Models.Notification;
 import com.pharmacopee.ladafura.Models.Pharmacopee;
 import com.pharmacopee.ladafura.Models.Utilisateur;
+import com.pharmacopee.ladafura.configs.security.IdentiteCourante;
 import com.pharmacopee.ladafura.dto.admin.notification.AdminNotificationResponse;
 import com.pharmacopee.ladafura.dto.admin.notification.AdminNotificationStatsResponse;
 import com.pharmacopee.ladafura.enums.NiveauNotification;
@@ -47,9 +48,7 @@ public class AdminNotificationServiceImpl implements IAdminNotificationService {
         if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
             throw new UnauthorizedException("Authentification requise.");
         }
-        String identifier = authentication.getName();
-        return utilisateurRepository.findByEmail(identifier)
-                .or(() -> utilisateurRepository.findByFirebaseUid(identifier))
+        return IdentiteCourante.trouver(authentication, utilisateurRepository)
                 .orElseGet(() -> utilisateurRepository.findByRole(Role.ADMINISTRATEUR)
                         .stream().findFirst()
                         .orElseThrow(() -> new ResourceNotFoundException("Administrateur introuvable")));

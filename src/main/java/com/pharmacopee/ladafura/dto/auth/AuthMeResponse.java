@@ -42,6 +42,9 @@ public class AuthMeResponse {
     @Schema(description = "Identifiant unique Firebase UID", example = "uid-firebase-12345")
     private String firebaseUid;
 
+    @Schema(description = "Vrai si le code secret a été attribué par un tiers et doit être changé", example = "false")
+    private boolean codeProvisoire;
+
     @Schema(description = "Date de création du compte", example = "2026-09-28T14:00:00")
     private LocalDateTime dateCreation;
 }

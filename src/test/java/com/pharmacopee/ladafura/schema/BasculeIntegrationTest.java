@@ -153,7 +153,8 @@ class BasculeIntegrationTest {
         demande.setNom("Diarra");
         demande.setPrenom("Aminata");
         demande.setEmail(EMAIL_GERANT);
-        demande.setMotDePasse("MotDePasse1!");
+        demande.setTelephone("70 12 34 56");
+        demande.setCodeSecret("482913");
         demande.setNomPharmacopee("Officine de Mopti");
         demande.setTelephonePharmacopee("+223 20 42 00 01");
         PharmacopeeAuthResponse reponse = authService.registerPraticien(demande);

@@ -18,6 +18,7 @@ import com.pharmacopee.ladafura.Models.MembrePharmacopee;
 import com.pharmacopee.ladafura.Models.Pharmacopee;
 import com.pharmacopee.ladafura.Models.Praticien;
 import com.pharmacopee.ladafura.Models.Utilisateur;
+import com.pharmacopee.ladafura.configs.security.IdentiteCourante;
 import com.pharmacopee.ladafura.dto.pharmacopee.auth.PharmacopeeAuthResponse;
 import com.pharmacopee.ladafura.dto.pharmacopee.auth.PharmacopeeItemSummaryDto;
 import com.pharmacopee.ladafura.dto.pharmacopee.auth.PraticienRegisterRequest;
@@ -38,7 +39,7 @@ import com.pharmacopee.ladafura.repository.PraticienRepository;
 import com.pharmacopee.ladafura.repository.RolePharmacopeePermissionRepository;
 import com.pharmacopee.ladafura.repository.UtilisateurRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAbonnementCycleService;
-import com.pharmacopee.ladafura.services.interfaces.IFirebaseAuthService;
+import com.pharmacopee.ladafura.services.interfaces.IConnexionTelephoneService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeAuthService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeInitialisationService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeQuotaService;
@@ -67,7 +68,7 @@ public class PharmacopeeAuthServiceImpl implements IPharmacopeeAuthService {
     private final AbonnementRepository abonnementRepository;
     private final IPharmacopeeQuotaService quotaService;
     private final IPharmacopeeInitialisationService initialisationService;
-    private final IFirebaseAuthService firebaseAuthService;
+    private final IConnexionTelephoneService connexionService;
 
     @Override
     public Utilisateur getCurrentUtilisateur() {
@@ -78,12 +79,8 @@ public class PharmacopeeAuthServiceImpl implements IPharmacopeeAuthService {
             throw new UnauthorizedException("Authentification requise pour effectuer cette opération.");
         }
 
-        String identifier = authentication.getName();
-
-        // Recherche par email puis par firebaseUid
-        Utilisateur utilisateur = utilisateurRepository.findByEmail(identifier)
-                .or(() -> utilisateurRepository.findByFirebaseUid(identifier))
-                .orElseThrow(() -> new UnauthorizedException("Aucun compte utilisateur trouvé pour l'identifiant : " + identifier));
+        Utilisateur utilisateur = IdentiteCourante.trouver(authentication, utilisateurRepository)
+                .orElseThrow(() -> new UnauthorizedException("Aucun compte utilisateur ne correspond à cette session."));
 
         if (utilisateur.getStatut() != StatutUtilisateur.ACTIF) {
             log.warn("Compte inactif pour l'utilisateur ID: {}", utilisateur.getId());
@@ -276,35 +273,19 @@ public class PharmacopeeAuthServiceImpl implements IPharmacopeeAuthService {
     public PharmacopeeAuthResponse registerPraticien(PraticienRegisterRequest request) {
         log.info("Inscription d'un praticien principal");
 
-        if (utilisateurRepository.existsByEmail(request.getEmail())) {
-            throw new ConflictException("Utilisateur", "email", request.getEmail());
+        String email = hasText(request.getEmail()) ? request.getEmail().trim() : null;
+        if (email != null && utilisateurRepository.existsByEmail(email)) {
+            throw new ConflictException("Utilisateur", "email", email);
         }
 
-        String firebaseUid;
-        try {
-            firebaseUid = firebaseAuthService.createUser(request.getEmail(), request.getMotDePasse(),
-                    request.getPrenom() + " " + request.getNom());
-        } catch (Exception e) {
-            log.error("Échec de création du compte Firebase : {}", e.getMessage());
-            throw new BadRequestException("Échec de la création du compte dans le service d'authentification : " + e.getMessage());
-        }
-
-        try {
-            return enregistrerPraticien(request, firebaseUid);
-        } catch (RuntimeException e) {
-            supprimerCompteFirebase(firebaseUid);
-            throw e;
-        }
+        // Le praticien choisit lui-même son code : il n'est pas provisoire.
+        Praticien praticien = nouveauPraticien(request, email);
+        connexionService.attribuerIdentifiants(praticien, request.getTelephone(), request.getCodeSecret(), false);
+        return enregistrerPraticien(request, praticien);
     }
 
-    private PharmacopeeAuthResponse enregistrerPraticien(PraticienRegisterRequest request, String firebaseUid) {
-        try {
-            firebaseAuthService.setRole(firebaseUid, Role.PHARMACOPEE.name());
-        } catch (Exception e) {
-            log.warn("Impossible d'attribuer le rôle PHARMACOPEE dans Firebase pour l'UID {}: {}", firebaseUid, e.getMessage());
-        }
-
-        Praticien saved = praticienRepository.saveAndFlush(nouveauPraticien(request, firebaseUid));
+    private PharmacopeeAuthResponse enregistrerPraticien(PraticienRegisterRequest request, Praticien praticien) {
+        Praticien saved = praticienRepository.saveAndFlush(praticien);
 
         Pharmacopee pharmacopee = pharmacopeeRepository.saveAndFlush(Pharmacopee.builder()
                 .nom(request.getNomPharmacopee())
@@ -327,7 +308,6 @@ public class PharmacopeeAuthServiceImpl implements IPharmacopeeAuthService {
                 .telephone(saved.getTelephone())
                 .role(saved.getRole())
                 .statutUtilisateur(saved.getStatut())
-                .firebaseUid(firebaseUid)
                 .pharmacopeeId(pharmacopee.getId())
                 .nomPharmacopee(pharmacopee.getNom())
                 .telephonePharmacopee(pharmacopee.getTelephone())
@@ -337,15 +317,14 @@ public class PharmacopeeAuthServiceImpl implements IPharmacopeeAuthService {
                 .build();
     }
 
-    private static Praticien nouveauPraticien(PraticienRegisterRequest request, String firebaseUid) {
+    private static Praticien nouveauPraticien(PraticienRegisterRequest request, String email) {
         Praticien praticien = new Praticien();
         praticien.setNom(request.getNom());
         praticien.setPrenom(request.getPrenom());
-        praticien.setEmail(request.getEmail());
+        praticien.setEmail(email);
         praticien.setTelephone(request.getTelephone());
         praticien.setRole(Role.PHARMACOPEE);
         praticien.setStatut(StatutUtilisateur.ACTIF);
-        praticien.setFirebaseUid(firebaseUid);
         praticien.setDateCreation(LocalDateTime.now());
         praticien.setNumeroAgrement(request.getNumeroAgrement());
         praticien.setSpecialite(request.getSpecialite());
@@ -367,14 +346,6 @@ public class PharmacopeeAuthServiceImpl implements IPharmacopeeAuthService {
                 .latitude(request.getLatitude())
                 .longitude(request.getLongitude())
                 .build());
-    }
-
-    private void supprimerCompteFirebase(String firebaseUid) {
-        try {
-            firebaseAuthService.deleteUser(firebaseUid);
-        } catch (Exception e) {
-            log.error("Compte Firebase orphelin après une inscription échouée (UID : {}) : {}", firebaseUid, e.getMessage());
-        }
     }
 
     private static boolean hasText(String s) {

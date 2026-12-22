@@ -19,6 +19,7 @@ import com.pharmacopee.ladafura.Models.MembrePharmacopee;
 import com.pharmacopee.ladafura.Models.Pharmacopee;
 import com.pharmacopee.ladafura.Models.RolePharmacopee;
 import com.pharmacopee.ladafura.Models.Utilisateur;
+import com.pharmacopee.ladafura.dto.auth.ReinitialiserCodeRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.CreerMembreRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.InviterMembreRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.MembreResponse;
@@ -40,7 +41,7 @@ import com.pharmacopee.ladafura.repository.MembrePharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.PharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.RolePharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.UtilisateurRepository;
-import com.pharmacopee.ladafura.services.interfaces.IFirebaseAuthService;
+import com.pharmacopee.ladafura.services.interfaces.IConnexionTelephoneService;
 import com.pharmacopee.ladafura.services.interfaces.IJournalAuditService;
 import com.pharmacopee.ladafura.services.interfaces.IJournalAuditService.EvenementAudit;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeAuthService;
@@ -61,12 +62,15 @@ public class PharmacopeeMembreServiceImpl implements IPharmacopeeMembreService {
 
     static final int JOURS_VALIDITE_INVITATION = 7;
     private static final String TYPE_ENTITE = "MembrePharmacopee";
+    /** Adhésions qui rattachent encore un compte à une pharmacopée. */
+    private static final List<StatutMembre> STATUTS_ADHESION_VIVANTE =
+            List.of(StatutMembre.ACTIF, StatutMembre.INVITE, StatutMembre.SUSPENDU);
 
     private final IPharmacopeeContexteService contexteService;
     private final IPharmacopeeQuotaService quotaService;
     private final IJournalAuditService journalAuditService;
     private final IPharmacopeeAuthService pharmacopeeAuthService;
-    private final IFirebaseAuthService firebaseAuthService;
+    private final IConnexionTelephoneService connexionService;
     private final MembrePharmacopeeRepository membreRepository;
     private final AttributionRolePharmacopeeRepository attributionRepository;
     private final RolePharmacopeeRepository roleRepository;
@@ -133,40 +137,55 @@ public class PharmacopeeMembreServiceImpl implements IPharmacopeeMembreService {
         ContexteMembre contexte = contexteEcriture(IPharmacopeeContexteService.MEMBRES_INVITER);
         Pharmacopee pharmacopee = contexte.pharmacopee();
         List<RolePharmacopee> roles = resoudreRoles(request.getRoleIds(), pharmacopee.getId());
-        if (utilisateurRepository.existsByEmail(request.getEmail())) {
-            throw new ConflictException("Utilisateur", "email", request.getEmail());
+        String email = request.getEmail() != null && !request.getEmail().isBlank() ? request.getEmail().trim() : null;
+        if (email != null && utilisateurRepository.existsByEmail(email)) {
+            throw new ConflictException("Utilisateur", "email", email);
         }
         quotaService.verifierQuota(pharmacopee.getId(), IPharmacopeeQuotaService.MAX_UTILISATEURS_ACTIFS);
 
-        String firebaseUid = firebaseAuthService.createUser(request.getEmail(), request.getMotDePasse(),
-                request.getPrenom() + " " + request.getNom());
-        try {
-            firebaseAuthService.setRole(firebaseUid, Role.PHARMACOPEE.name());
-            Utilisateur utilisateur = new Utilisateur();
-            utilisateur.setNom(request.getNom());
-            utilisateur.setPrenom(request.getPrenom());
-            utilisateur.setEmail(request.getEmail());
-            utilisateur.setTelephone(request.getTelephone());
-            utilisateur.setFirebaseUid(firebaseUid);
-            utilisateur.setRole(Role.PHARMACOPEE);
-            Utilisateur enregistre = utilisateurRepository.saveAndFlush(utilisateur);
+        Utilisateur utilisateur = new Utilisateur();
+        utilisateur.setNom(request.getNom());
+        utilisateur.setPrenom(request.getPrenom());
+        utilisateur.setEmail(email);
+        utilisateur.setTelephone(request.getTelephone());
+        utilisateur.setRole(Role.PHARMACOPEE);
+        // Code choisi par le gérant : la personne devra le remplacer à sa première connexion.
+        connexionService.attribuerIdentifiants(utilisateur, request.getTelephone(), request.getCodeProvisoire(), true);
+        Utilisateur enregistre = utilisateurRepository.saveAndFlush(utilisateur);
 
-            MembrePharmacopee membre = membreRepository.saveAndFlush(MembrePharmacopee.builder()
-                    .utilisateur(enregistre)
-                    .pharmacopee(pharmacopee)
-                    .statut(StatutMembre.ACTIF)
-                    .estProprietaire(false)
-                    .poste(request.getPoste())
-                    .invitePar(contexte.membre().getUtilisateur())
-                    .dateAdhesion(LocalDateTime.now())
-                    .build());
-            attribuer(membre, roles, contexte);
-            tracer(contexte, TypeActionAudit.MEMBRE_ACTIVE, membre, "Création d'un compte et ajout comme membre actif");
-            return versReponse(membre);
-        } catch (RuntimeException e) {
-            supprimerCompteFirebase(firebaseUid);
-            throw e;
+        MembrePharmacopee membre = membreRepository.saveAndFlush(MembrePharmacopee.builder()
+                .utilisateur(enregistre)
+                .pharmacopee(pharmacopee)
+                .statut(StatutMembre.ACTIF)
+                .estProprietaire(false)
+                .poste(request.getPoste())
+                .invitePar(contexte.membre().getUtilisateur())
+                .dateAdhesion(LocalDateTime.now())
+                .build());
+        attribuer(membre, roles, contexte);
+        tracer(contexte, TypeActionAudit.MEMBRE_ACTIVE, membre, "Création d'un compte et ajout comme membre actif");
+        return versReponse(membre);
+    }
+
+    @Override
+    public void reinitialiserCode(Long id, ReinitialiserCodeRequest request) {
+        ContexteMembre contexte = contexteEcriture(IPharmacopeeContexteService.MEMBRES_GERER);
+        MembrePharmacopee membre = membreDe(contexte.pharmacopee().getId(), id);
+        exigerNonProprietaire(membre);
+        if (membre.getStatut() != StatutMembre.ACTIF) {
+            throw new ConflictException("Seul le code d'un membre actif peut être réinitialisé.");
         }
+        Utilisateur cible = membre.getUtilisateur();
+        // Un compte présent ailleurs (autre officine, citoyen invité, administrateur) n'appartient pas à cette
+        // pharmacopée : changer son code reviendrait à prendre la main sur ses autres espaces.
+        boolean compteDeCetteOfficine = cible.getRole() == Role.PHARMACOPEE
+                && membreRepository.countByUtilisateurIdAndStatutIn(cible.getId(), STATUTS_ADHESION_VIVANTE) == 1;
+        if (!compteDeCetteOfficine) {
+            throw new ForbiddenException("Ce compte est aussi utilisé en dehors de cette pharmacopée : "
+                    + "seul un administrateur peut réinitialiser son code.");
+        }
+        connexionService.reinitialiserCode(cible, request.getCodeProvisoire());
+        tracer(contexte, TypeActionAudit.CODE_CONNEXION_REINITIALISE, membre, "Code secret réinitialisé par le gérant");
     }
 
     @Override
@@ -385,14 +404,6 @@ public class PharmacopeeMembreServiceImpl implements IPharmacopeeMembreService {
     private void retirerRole(MembrePharmacopee membre, RolePharmacopee role) {
         attributionRepository.findByMembrePharmacopeeIdAndRolePharmacopeeId(membre.getId(), role.getId())
                 .ifPresent(attributionRepository::delete);
-    }
-
-    private void supprimerCompteFirebase(String firebaseUid) {
-        try {
-            firebaseAuthService.deleteUser(firebaseUid);
-        } catch (RuntimeException e) {
-            log.error("Compte Firebase orphelin à supprimer manuellement (UID {}) : {}", firebaseUid, e.getMessage());
-        }
     }
 
     private void tracer(ContexteMembre contexte, TypeActionAudit action, MembrePharmacopee membre, String description) {

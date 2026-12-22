@@ -20,6 +20,7 @@ import com.pharmacopee.ladafura.dto.admin.user.AdminCreateUserRequest;
 import com.pharmacopee.ladafura.dto.admin.user.AdminUpdateUserRequest;
 import com.pharmacopee.ladafura.dto.admin.user.AdminUserPharmacopeeResponse;
 import com.pharmacopee.ladafura.dto.admin.user.AdminUserResponse;
+import com.pharmacopee.ladafura.dto.auth.ReinitialiserCodeRequest;
 import com.pharmacopee.ladafura.enums.Role;
 import com.pharmacopee.ladafura.enums.StatutUtilisateur;
 import com.pharmacopee.ladafura.exceptions.ConflictException;
@@ -30,6 +31,7 @@ import com.pharmacopee.ladafura.repository.PharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.SourceRepository;
 import com.pharmacopee.ladafura.repository.UtilisateurRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminUserService;
+import com.pharmacopee.ladafura.services.interfaces.IConnexionTelephoneService;
 import com.pharmacopee.ladafura.services.interfaces.IFirebaseAuthService;
 
 import lombok.RequiredArgsConstructor;
@@ -47,6 +49,7 @@ public class AdminUserServiceImpl implements IAdminUserService {
     private final PharmacopeeRepository pharmacopeeRepository;
     private final AdminUserMapper userMapper;
     private final IFirebaseAuthService firebaseAuthService;
+    private final IConnexionTelephoneService connexionService;
 
     @Override
     @Transactional(readOnly = true)
@@ -247,6 +250,13 @@ public class AdminUserServiceImpl implements IAdminUserService {
             firebaseAuthService.deleteUser(user.getFirebaseUid());
         }
         utilisateurRepository.delete(user);
+    }
+
+    @Override
+    public void reinitialiserCode(Long id, ReinitialiserCodeRequest request) {
+        Utilisateur user = utilisateurRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur", "id", id));
+        connexionService.reinitialiserCode(user, request.getCodeProvisoire());
     }
 
     private void syncFirebaseUserStatus(String firebaseUid, StatutUtilisateur statut) {

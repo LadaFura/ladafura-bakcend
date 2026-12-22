@@ -27,6 +27,10 @@ public class PharmacopeeStockResponse {
     @Schema(description = "Forme galénique", example = "Tisane en sachet")
     private String forme;
 
+    @Schema(description = "Photo du produit du catalogue (ENF04 : reconnaissance visuelle), nulle si absente",
+            example = "/uploads/produits/tisane-kinkeliba.jpg", nullable = true)
+    private String photoUrl;
+
     @Schema(description = "Prix national conseillé dans le catalogue (FCFA)", example = "2500.0")
     private Double prixNational;
 

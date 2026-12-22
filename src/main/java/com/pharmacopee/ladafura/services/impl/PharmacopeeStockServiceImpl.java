@@ -289,6 +289,7 @@ public class PharmacopeeStockServiceImpl implements IPharmacopeeStockService {
                 .produitId(p != null ? p.getId() : null)
                 .nomProduit(nom)
                 .forme(forme)
+                .photoUrl(p != null ? p.getPhotoUrl() : null)
                 .prixNational(prixNational)
                 .prixVente(prixVente)
                 .prixPersonnalise(prixPersonnalise)

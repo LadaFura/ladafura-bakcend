@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.pharmacopee.ladafura.dto.auth.ReinitialiserCodeRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.CreerMembreRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.InviterMembreRequest;
 import com.pharmacopee.ladafura.dto.pharmacopee.membre.MembreResponse;
@@ -70,7 +71,8 @@ public class PharmacopeeMembreController {
     @Operation(summary = "Créer un compte et l'ajouter comme membre actif",
                description = "Permission MEMBRES_INVITER. Pour une personne sans compte LADAFURA. Soumis au quota d'utilisateurs actifs.")
     @ApiResponse(responseCode = "201", description = "Membre créé")
-    @ApiResponse(responseCode = "409", description = "Email déjà utilisé")
+    @ApiResponse(responseCode = "400", description = "Numéro de téléphone ou code provisoire refusé")
+    @ApiResponse(responseCode = "409", description = "Numéro de téléphone ou email déjà utilisé")
     @ApiResponse(responseCode = "429", description = "Quota d'utilisateurs actifs atteint")
     public ResponseEntity<MembreResponse> creer(@Valid @RequestBody CreerMembreRequest request) {
         return new ResponseEntity<>(membreService.creer(request), HttpStatus.CREATED);
@@ -104,6 +106,19 @@ public class PharmacopeeMembreController {
     @ApiResponse(responseCode = "200", description = "Membre retiré")
     public ResponseEntity<MembreResponse> retirer(@PathVariable Long id) {
         return ResponseEntity.ok(membreService.retirer(id));
+    }
+
+    @PostMapping("/{id}/reinitialiser-code")
+    @Operation(summary = "Attribuer un code provisoire à un membre",
+               description = "Permission MEMBRES_GERER. Pour un membre actif qui a oublié son code secret. "
+                       + "Ses sessions sont fermées et il devra choisir un nouveau code à sa prochaine connexion.")
+    @ApiResponse(responseCode = "204", description = "Code provisoire enregistré")
+    @ApiResponse(responseCode = "400", description = "Code refusé ou compte sans connexion par téléphone")
+    @ApiResponse(responseCode = "403", description = "Permission manquante, membre propriétaire ou compte utilisé hors de cette pharmacopée")
+    @ApiResponse(responseCode = "404", description = "Membre introuvable dans cette pharmacopée")
+    public ResponseEntity<Void> reinitialiserCode(@PathVariable Long id, @Valid @RequestBody ReinitialiserCodeRequest request) {
+        membreService.reinitialiserCode(id, request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/transfert-propriete")

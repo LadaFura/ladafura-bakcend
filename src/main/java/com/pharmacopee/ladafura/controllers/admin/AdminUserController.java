@@ -21,6 +21,7 @@ import com.pharmacopee.ladafura.dto.admin.user.AdminChangeStatusRequest;
 import com.pharmacopee.ladafura.dto.admin.user.AdminCreateUserRequest;
 import com.pharmacopee.ladafura.dto.admin.user.AdminUpdateUserRequest;
 import com.pharmacopee.ladafura.dto.admin.user.AdminUserResponse;
+import com.pharmacopee.ladafura.dto.auth.ReinitialiserCodeRequest;
 import com.pharmacopee.ladafura.enums.Role;
 import com.pharmacopee.ladafura.enums.StatutUtilisateur;
 import com.pharmacopee.ladafura.services.interfaces.IAdminUserService;
@@ -86,6 +87,18 @@ public class AdminUserController {
             @PathVariable Long id,
             @Valid @RequestBody AdminChangeStatusRequest request) {
         return ResponseEntity.ok(userService.changeUserStatus(id, request));
+    }
+
+    @PostMapping("/{id}/reinitialiser-code")
+    @Operation(summary = "Attribuer un code provisoire à un compte",
+               description = "Pour un compte qui se connecte par téléphone et a oublié son code secret. "
+                       + "Ses sessions sont fermées et il devra choisir un nouveau code à sa prochaine connexion.")
+    @ApiResponse(responseCode = "204", description = "Code provisoire enregistré")
+    @ApiResponse(responseCode = "400", description = "Code refusé ou compte sans connexion par téléphone")
+    @ApiResponse(responseCode = "404", description = "Utilisateur introuvable")
+    public ResponseEntity<Void> reinitialiserCode(@PathVariable Long id, @Valid @RequestBody ReinitialiserCodeRequest request) {
+        userService.reinitialiserCode(id, request);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}")

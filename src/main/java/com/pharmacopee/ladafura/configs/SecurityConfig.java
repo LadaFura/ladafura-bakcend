@@ -22,6 +22,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.pharmacopee.ladafura.configs.security.CustomAccessDeniedHandler;
 import com.pharmacopee.ladafura.configs.security.CustomAuthenticationEntryPoint;
 import com.pharmacopee.ladafura.configs.security.FirebaseAuthenticationFilter;
+import com.pharmacopee.ladafura.configs.security.SessionAuthenticationFilter;
 //import com.pharmacopee.ladafura.configs.security.RateLimitFilter;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
     private final FirebaseAuthenticationFilter firebaseAuthenticationFilter;
+    private final SessionAuthenticationFilter sessionAuthenticationFilter;
     //private final RateLimitFilter rateLimitFilter;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
@@ -109,7 +111,9 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
 
-                // Ajout du filtre Firebase avant le filtre standard d'authentification Spring
+                // Sessions téléphone + code d'abord, puis jetons Firebase (acceptés pendant la transition).
+                // Chaque filtre ne traite que son type de jeton.
+                .addFilterBefore(sessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(firebaseAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
                 // Rate limiting désactivé par défaut via rate-limit.enabled=false.
                 // Le filtre n'est pas branché ici pour éviter tout blocage de requêtes API.

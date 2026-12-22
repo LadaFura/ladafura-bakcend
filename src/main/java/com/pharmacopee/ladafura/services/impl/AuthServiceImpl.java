@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.google.firebase.auth.UserRecord;
 import com.pharmacopee.ladafura.Models.Utilisateur;
+import com.pharmacopee.ladafura.configs.security.IdentiteCourante;
+import com.pharmacopee.ladafura.configs.security.UtilisateurConnecte;
 import com.pharmacopee.ladafura.dto.auth.AuthMeResponse;
 import com.pharmacopee.ladafura.enums.Role;
 import com.pharmacopee.ladafura.enums.StatutUtilisateur;
@@ -42,11 +44,15 @@ public class AuthServiceImpl implements IAuthService {
 
         String identifier = authentication.getName();
 
-        // Recherche par email puis par firebaseUid
-        Optional<Utilisateur> optUser = utilisateurRepository.findByEmail(identifier)
-                .or(() -> utilisateurRepository.findByFirebaseUid(identifier));
+        Optional<Utilisateur> optUser = IdentiteCourante.trouver(authentication, utilisateurRepository);
 
-        Utilisateur utilisateur = optUser.orElseGet(() -> autoProvisionFirebaseUser(identifier, authentication));
+        // L'auto-provisionnement ne concerne que les jetons Firebase : une session désigne toujours un compte existant.
+        Utilisateur utilisateur = optUser.orElseGet(() -> {
+            if (authentication.getPrincipal() instanceof UtilisateurConnecte) {
+                throw new UnauthorizedException("Aucun compte utilisateur ne correspond à cette session.");
+            }
+            return autoProvisionFirebaseUser(identifier, authentication);
+        });
 
         if (utilisateur.getStatut() != StatutUtilisateur.ACTIF) {
             log.warn("Compte inactif ou suspendu pour l'utilisateur ID: {} (statut={})", utilisateur.getId(), utilisateur.getStatut());
@@ -62,6 +68,7 @@ public class AuthServiceImpl implements IAuthService {
                 .role(utilisateur.getRole())
                 .statut(utilisateur.getStatut())
                 .firebaseUid(utilisateur.getFirebaseUid())
+                .codeProvisoire(utilisateur.isCodeProvisoire())
                 .dateCreation(utilisateur.getDateCreation())
                 .build();
     }

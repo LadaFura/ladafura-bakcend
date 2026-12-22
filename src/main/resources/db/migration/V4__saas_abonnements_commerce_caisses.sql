@@ -5,7 +5,9 @@
 --             Modèle : docs/architecture/plantuml/*.puml.
 -- Tables modifiées : disponibilites_produits (contrainte UNIQUE),
 --                    membres_pharmacopee (3 colonnes, unicité du propriétaire),
---                    paiements (3 colonnes facultatives pour le Mobile Money déclaré).
+--                    paiements (3 colonnes facultatives pour le Mobile Money déclaré),
+--                    utilisateurs (connexion par téléphone : e-mail facultatif, 4 colonnes).
+-- Table ajoutée ensuite : sessions_utilisateur (sessions de connexion téléphone + code secret).
 -- Données   : seules les pharmacopées à plusieurs propriétaires sont modifiées
 --             (les propriétaires en trop deviennent de simples membres ; aucune suppression).
 -- DDL généré par Hibernate 7 à partir des entités, FK et index regroupés par table.
@@ -26,6 +28,11 @@
 --     DROP COLUMN pharmacopee_proprietaire, DROP COLUMN motif_suspension,
 --     DROP COLUMN date_depart, DROP COLUMN date_expiration_invitation;
 -- La normalisation des propriétaires (section 2) n'est pas réversible automatiquement.
+-- Connexion par téléphone (dernière section) : DROP TABLE sessions_utilisateur; puis
+--   ALTER TABLE utilisateurs DROP INDEX uk_utilisateurs_identifiant_telephone,
+--     DROP COLUMN identifiant_telephone, DROP COLUMN code_provisoire,
+--     DROP COLUMN echecs_connexion, DROP COLUMN bloque_jusqua;
+--   Le retour de l'e-mail en NOT NULL exige d'abord qu'aucun compte n'en soit dépourvu.
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -613,7 +620,7 @@ CREATE TABLE IF NOT EXISTS journal_audit (
   description varchar(500),
   ancienne_valeur TEXT,
   nouvelle_valeur TEXT,
-  action enum ('ABONNEMENT_ANNULE','ABONNEMENT_SOUSCRIT','ABONNEMENT_SUSPENDU','ACCES_ADMIN_PHARMACOPEE','ACHAT_ANNULE','DEPENSE_ANNULEE','ECART_CAISSE','MEMBRE_ACTIVE','MEMBRE_INVITE','MEMBRE_RETIRE','MEMBRE_SUSPENDU','OFFRE_MODIFIEE','OPERATION_CAISSE_ANNULEE','PAIEMENT_ABONNEMENT_CONFIRME','PAIEMENT_ABONNEMENT_REJETE','PAIEMENT_VENTE_ANNULE','PARAMETRE_MODIFIE','PERMISSIONS_ROLE_MODIFIEES','PHARMACOPEE_STATUT_MODIFIE','PROPRIETE_TRANSFEREE','REGLEMENT_ACHAT_ANNULE','ROLE_ATTRIBUE','ROLE_CREE','ROLE_DESACTIVE','ROLE_MODIFIE','ROLE_RETIRE','SESSION_CAISSE_CLOTUREE','STOCK_AJUSTE','VENTE_ANNULEE') not null,
+  action enum ('ABONNEMENT_ANNULE','ABONNEMENT_SOUSCRIT','ABONNEMENT_SUSPENDU','ACCES_ADMIN_PHARMACOPEE','ACHAT_ANNULE','DEPENSE_ANNULEE','ECART_CAISSE','CODE_CONNEXION_REINITIALISE','MEMBRE_ACTIVE','MEMBRE_INVITE','MEMBRE_RETIRE','MEMBRE_SUSPENDU','OFFRE_MODIFIEE','OPERATION_CAISSE_ANNULEE','PAIEMENT_ABONNEMENT_CONFIRME','PAIEMENT_ABONNEMENT_REJETE','PAIEMENT_VENTE_ANNULE','PARAMETRE_MODIFIE','PERMISSIONS_ROLE_MODIFIEES','PHARMACOPEE_STATUT_MODIFIE','PROPRIETE_TRANSFEREE','REGLEMENT_ACHAT_ANNULE','ROLE_ATTRIBUE','ROLE_CREE','ROLE_DESACTIVE','ROLE_MODIFIE','ROLE_RETIRE','SESSION_CAISSE_CLOTUREE','STOCK_AJUSTE','VENTE_ANNULEE') not null,
   origine enum ('ADMINISTRATION','PHARMACOPEE','SYSTEME') not null,
   PRIMARY KEY (id),
   KEY idx_journal_audit_pharmacopee_date (pharmacopee_id, date_action),
@@ -631,3 +638,32 @@ ALTER TABLE paiements
   ADD COLUMN motif_rejet VARCHAR(500) COLLATE utf8mb4_unicode_ci NULL,
   ADD KEY idx_paiements_caisse_reference (caisse_id, reference),
   ADD CONSTRAINT fk_paiements_caisse FOREIGN KEY (caisse_id) REFERENCES caisses (id);
+
+-- -----------------------------------------------------------------------------
+-- Connexion par numéro de téléphone et code secret (remplace Firebase par étapes)
+--   identifiant_telephone : numéro de connexion normalisé (+223XXXXXXXX), unique.
+--     Distinct de `telephone`, contact libre que plusieurs fiches peuvent partager.
+--   mot_de_passe (colonne existante) : empreinte BCrypt du code secret.
+--   L'e-mail devient facultatif : un vendeur peut ne pas en avoir.
+-- -----------------------------------------------------------------------------
+ALTER TABLE utilisateurs
+  MODIFY email varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  ADD COLUMN identifiant_telephone varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  ADD COLUMN code_provisoire bit(1) NOT NULL DEFAULT b'0',
+  ADD COLUMN echecs_connexion int NOT NULL DEFAULT 0,
+  ADD COLUMN bloque_jusqua datetime(6) DEFAULT NULL,
+  ADD UNIQUE KEY uk_utilisateurs_identifiant_telephone (identifiant_telephone);
+
+-- Seule l'empreinte SHA-256 du jeton est conservée. Les sessions disparaissent avec le compte.
+CREATE TABLE IF NOT EXISTS sessions_utilisateur (
+  date_creation datetime(6) not null,
+  date_dernier_usage datetime(6) not null,
+  date_expiration datetime(6) not null,
+  id bigint not null auto_increment,
+  utilisateur_id bigint not null,
+  jeton_hash varchar(64) not null,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_sessions_utilisateur_jeton (jeton_hash),
+  KEY idx_sessions_utilisateur_utilisateur (utilisateur_id),
+  CONSTRAINT fk_sessions_utilisateur_utilisateur FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

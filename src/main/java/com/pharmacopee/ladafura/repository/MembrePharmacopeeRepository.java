@@ -29,6 +29,8 @@ public interface MembrePharmacopeeRepository extends JpaRepository<MembrePharmac
     /** Une adhésion en cours donne accès à l'espace pharmacopée, quel que soit le rôle plateforme du compte. */
     boolean existsByUtilisateurIdAndStatutIn(Long utilisateurId, java.util.Collection<StatutMembre> statuts);
 
+    long countByUtilisateurIdAndStatutIn(Long utilisateurId, java.util.Collection<StatutMembre> statuts);
+
     boolean existsByUtilisateur_FirebaseUidAndStatutIn(String firebaseUid, java.util.Collection<StatutMembre> statuts);
 
     boolean existsByUtilisateur_EmailAndStatutIn(String email, java.util.Collection<StatutMembre> statuts);

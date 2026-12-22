@@ -6,8 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +40,7 @@ import com.pharmacopee.ladafura.Models.Utilisateur;
 import com.pharmacopee.ladafura.dto.pharmacopee.auth.PharmacopeeAuthResponse;
 import com.pharmacopee.ladafura.dto.pharmacopee.auth.PraticienRegisterRequest;
 import com.pharmacopee.ladafura.enums.Role;
+import com.pharmacopee.ladafura.exceptions.ConflictException;
 import com.pharmacopee.ladafura.enums.StatutAbonnement;
 import com.pharmacopee.ladafura.enums.StatutMembre;
 import com.pharmacopee.ladafura.enums.StatutPharmacopee;
@@ -52,7 +56,7 @@ import com.pharmacopee.ladafura.repository.PraticienRepository;
 import com.pharmacopee.ladafura.repository.RolePharmacopeePermissionRepository;
 import com.pharmacopee.ladafura.repository.UtilisateurRepository;
 import com.pharmacopee.ladafura.services.impl.PharmacopeeAuthServiceImpl;
-import com.pharmacopee.ladafura.services.interfaces.IFirebaseAuthService;
+import com.pharmacopee.ladafura.services.interfaces.IConnexionTelephoneService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeInitialisationService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeQuotaService;
 
@@ -72,7 +76,7 @@ class PharmacopeeAuthServiceImplTest {
     @Mock private AbonnementRepository abonnementRepository;
     @Mock private IPharmacopeeQuotaService quotaService;
     @Mock private IPharmacopeeInitialisationService initialisationService;
-    @Mock private IFirebaseAuthService firebaseAuthService;
+    @Mock private IConnexionTelephoneService connexionService;
 
     @InjectMocks private PharmacopeeAuthServiceImpl service;
 
@@ -200,22 +204,54 @@ class PharmacopeeAuthServiceImplTest {
         assertThat(me.isPeutCreerStructure()).isTrue();
     }
 
-    @Test
-    @DisplayName("inscription : le compte Firebase est supprimé si l'initialisation échoue")
-    void inscriptionEchoueeSupprimeLeCompteFirebase() {
+    private static PraticienRegisterRequest inscription() {
         PraticienRegisterRequest demande = new PraticienRegisterRequest();
-        demande.setEmail("nouveau@officine.ml");
         demande.setNom("Traoré");
         demande.setPrenom("Awa");
-        demande.setMotDePasse("MotDePasse1!");
+        demande.setTelephone("70 12 34 56");
+        demande.setCodeSecret("482913");
         demande.setNomPharmacopee("Officine de Ségou");
-        when(firebaseAuthService.createUser(anyString(), anyString(), anyString())).thenReturn("uid-1");
+        return demande;
+    }
+
+    // Remplace l'ancien test de compensation Firebase : plus aucun compte externe n'est créé,
+    // un échec annule simplement la transaction.
+    @Test
+    @DisplayName("inscription : numéro de connexion et code choisi attribués, sans e-mail ni compte Firebase")
+    void inscriptionParTelephone() {
         when(praticienRepository.saveAndFlush(any(Praticien.class))).thenAnswer(appel -> appel.getArgument(0));
         when(pharmacopeeRepository.saveAndFlush(any(Pharmacopee.class))).thenAnswer(appel -> appel.getArgument(0));
-        doThrow(new IllegalStateException("offre gratuite absente")).when(initialisationService).initialiser(any(), any());
 
-        assertThatThrownBy(() -> service.registerPraticien(demande)).isInstanceOf(IllegalStateException.class);
+        PharmacopeeAuthResponse reponse = service.registerPraticien(inscription());
 
-        verify(firebaseAuthService).deleteUser("uid-1");
+        assertThat(reponse.getEmail()).isNull();
+        assertThat(reponse.getFirebaseUid()).isNull();
+        assertThat(reponse.isEstPraticienPrincipal()).isTrue();
+        verify(connexionService).attribuerIdentifiants(any(Praticien.class), eq("70 12 34 56"), eq("482913"), eq(false));
+        verify(utilisateurRepository, never()).existsByEmail(any());
+    }
+
+    @Test
+    @DisplayName("inscription : un numéro déjà utilisé arrête tout avant l'enregistrement")
+    void inscriptionNumeroDejaUtilise() {
+        doThrow(new ConflictException("Un compte utilise déjà ce numéro de téléphone pour se connecter."))
+                .when(connexionService).attribuerIdentifiants(any(), any(), any(), anyBoolean());
+
+        assertThatThrownBy(() -> service.registerPraticien(inscription())).isInstanceOf(ConflictException.class);
+
+        verify(praticienRepository, never()).saveAndFlush(any());
+        verify(pharmacopeeRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("inscription : un e-mail déjà utilisé est refusé")
+    void inscriptionEmailDejaUtilise() {
+        PraticienRegisterRequest demande = inscription();
+        demande.setEmail("deja@officine.ml");
+        when(utilisateurRepository.existsByEmail("deja@officine.ml")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.registerPraticien(demande)).isInstanceOf(ConflictException.class);
+
+        verify(connexionService, never()).attribuerIdentifiants(any(), any(), any(), anyBoolean());
     }
 }

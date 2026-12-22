@@ -46,6 +46,12 @@ public class FirebaseAuthenticationFilter extends OncePerRequestFilter {
     private final ObjectProvider<MembrePharmacopeeRepository> membreRepositoryProvider;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /** Un jeton de session (téléphone + code) est déjà traité par {@link SessionAuthenticationFilter}. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return SessionAuthenticationFilter.porteUnJetonDeSession(request);
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
