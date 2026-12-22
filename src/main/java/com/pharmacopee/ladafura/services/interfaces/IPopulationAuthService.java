@@ -8,7 +8,7 @@ import com.pharmacopee.ladafura.dto.population.auth.PopulationSyncRequest;
 public interface IPopulationAuthService {
 
     /**
-     * Inscrit un nouvel utilisateur de la population dans Firebase Auth et en base MySQL.
+     * Inscrit un nouvel utilisateur de la population dans Firebase Auth et en base PostgreSQL.
      * Attribue automatiquement le rôle POPULATION.
      *
      * @param request Formulaire d'inscription (nom, prénom, email, mot de passe, téléphone)

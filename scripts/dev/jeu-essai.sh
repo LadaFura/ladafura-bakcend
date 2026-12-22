@@ -5,8 +5,9 @@
 # sans email, le membre existe avec une adresse fictive et ne peut pas se connecter.
 set -euo pipefail
 
-CONTENEUR=ladafura-dev-mysql
-BASE=ladafura_dev
+CONTENEUR=ladafura-postgres
+BASE=ladafura
+UTILISATEUR=ladafura
 DOSSIER="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
@@ -46,23 +47,21 @@ docker ps -q -f name="^${CONTENEUR}$" | grep -q . || {
   exit 1
 }
 
-sql() { docker exec -i "$CONTENEUR" mysql -uroot --default-character-set=utf8mb4 "$@"; }
+sql() { docker exec -i "$CONTENEUR" psql -X -q -v ON_ERROR_STOP=1 -U "$UTILISATEUR" -d "$BASE" "$@"; }
 
-if ! sql -N "$BASE" -e "SELECT 1 FROM offres_abonnement LIMIT 1" >/dev/null 2>&1; then
+if ! sql -tA -c "SELECT 1 FROM offres_abonnement LIMIT 1" >/dev/null 2>&1; then
   echo "Les migrations ne sont pas appliquées : lancez d'abord ./backend-local.sh" >&2
   exit 1
 fi
 
-DEJA=$(sql -N "$BASE" -e "SELECT COUNT(*) FROM pharmacopees WHERE nom = 'Officine de démonstration'")
+DEJA=$(sql -tA -c "SELECT COUNT(*) FROM pharmacopees WHERE nom = 'Officine de démonstration'")
 if [[ "$DEJA" != "0" ]]; then
   echo "Le jeu d'essai est déjà chargé. Pour repartir de zéro : ./base-locale.sh --reinitialiser" >&2
   exit 1
 fi
 
-{
-  echo "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;"
-  echo "SET @email_gerant='${GERANT}', @email_vendeur='${VENDEUR}', @email_comptable='${COMPTABLE}', @email_stock='${STOCK}', @email_achats='${ACHATS}';"
-  cat "${DOSSIER}/jeu-essai-saas.sql"
-} | sql "$BASE"
+# Les emails sont passés en variables psql (-v) : psql les cite lui-même (:'variable').
+sql -v email_gerant="$GERANT" -v email_vendeur="$VENDEUR" -v email_comptable="$COMPTABLE" \
+    -v email_stock="$STOCK" -v email_achats="$ACHATS" < "${DOSSIER}/jeu-essai-saas.sql"
 
 echo "Jeu d'essai chargé. Gérant : ${GERANT}"

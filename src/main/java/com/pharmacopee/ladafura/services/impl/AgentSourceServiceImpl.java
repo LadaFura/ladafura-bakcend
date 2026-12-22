@@ -46,7 +46,7 @@ public class AgentSourceServiceImpl implements IAgentSourceService {
                 throw new ConflictException("Une source ou un utilisateur avec cet email existe déjà : " + email);
             }
         } else {
-            // Génération d'une référence traçable unique conforme à la contrainte MySQL (sans créer de compte utilisateur)
+            // Génération d'une référence traçable unique conforme à la contrainte PostgreSQL (sans créer de compte utilisateur)
             String sanitized = (request.getPrenom() + "." + request.getNom()).toLowerCase().replaceAll("[^a-z0-9.]", "");
             email = "source." + sanitized + "." + System.currentTimeMillis() + "@terrain.ladafura.ml";
         }

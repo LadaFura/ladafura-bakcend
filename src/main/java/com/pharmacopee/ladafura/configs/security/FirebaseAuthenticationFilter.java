@@ -111,7 +111,7 @@ public class FirebaseAuthenticationFilter extends OncePerRequestFilter {
             String uid = decodedToken.getUid();
             String email = decodedToken.getEmail();
 
-            // Extraction des rôles depuis les Custom Claims de Firebase ou la base MySQL
+            // Extraction des rôles depuis les Custom Claims de Firebase ou la base PostgreSQL
             List<GrantedAuthority> authorities = extractAuthorities(decodedToken);
             ajouterAccesParAdhesion(authorities, decodedToken, request);
 
@@ -207,7 +207,7 @@ public class FirebaseAuthenticationFilter extends OncePerRequestFilter {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMINISTRATEUR"));
         }
 
-        // 3. Fallback : Vérification dans MySQL si le custom claim n'est pas encore dans le jeton actuel
+        // 3. Fallback : Vérification dans PostgreSQL si le custom claim n'est pas encore dans le jeton actuel
         if (authorities.isEmpty() || (authorities.size() == 1 && "ROLE_USER".equals(authorities.get(0).getAuthority()))) {
             UtilisateurRepository repo = utilisateurRepositoryProvider.getIfAvailable();
             if (repo != null) {
@@ -222,7 +222,7 @@ public class FirebaseAuthenticationFilter extends OncePerRequestFilter {
                                         roleName = "ROLE_" + roleName;
                                     }
                                     authorities.add(new SimpleGrantedAuthority(roleName));
-                                    log.debug("Rôle chargé depuis MySQL : {}", roleName);
+                                    log.debug("Rôle chargé depuis PostgreSQL : {}", roleName);
                                 }
                             });
                 } catch (Exception ex) {

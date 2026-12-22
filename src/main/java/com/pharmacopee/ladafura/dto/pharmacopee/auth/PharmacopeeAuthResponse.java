@@ -17,7 +17,7 @@ import lombok.NoArgsConstructor;
 @Schema(description = "Informations sur l'utilisateur et l'entité Pharmacopée connectée")
 public class PharmacopeeAuthResponse {
 
-    @Schema(description = "Identifiant MySQL de l'utilisateur", example = "5")
+    @Schema(description = "Identifiant de l'utilisateur en base", example = "5")
     private Long utilisateurId;
 
     @Schema(description = "Nom de l'utilisateur", example = "Traoré")

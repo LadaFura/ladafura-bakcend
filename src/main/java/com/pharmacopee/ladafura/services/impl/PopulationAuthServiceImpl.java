@@ -63,7 +63,7 @@ public class PopulationAuthServiceImpl implements IPopulationAuthService {
             log.warn("Impossible d'attribuer le custom claim POPULATION dans Firebase pour l'UID {}: {}", firebaseUid, e.getMessage());
         }
 
-        // 3. Persistance dans MySQL (sans stocker le mot de passe)
+        // 3. Persistance dans PostgreSQL (sans stocker le mot de passe)
         Utilisateur user = new Utilisateur();
         user.setNom(request.getNom());
         user.setPrenom(request.getPrenom());

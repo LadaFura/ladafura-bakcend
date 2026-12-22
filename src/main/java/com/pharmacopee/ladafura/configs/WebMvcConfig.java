@@ -53,7 +53,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         }
 
                         // 2. Si introuvable sur le disque local (ex: conteneur Render redémarré),
-                        //    rechercher dans la base de données MySQL Aiven Cloud et restaurer le cache disque
+                        //    rechercher dans la base de données PostgreSQL et restaurer le cache disque
                         String cleanSubPath = resourcePath.replace("\\", "/").replaceAll("^/+", "");
                         String cheminUrl = "/" + baseUploadDir + "/" + cleanSubPath;
 
@@ -66,7 +66,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                                     try {
                                         Files.createDirectories(localTarget.getParent());
                                         Files.write(localTarget, bytes);
-                                        log.info("Média restauré à la volée depuis MySQL vers le disque : {}", cheminUrl);
+                                        log.info("Média restauré à la volée depuis PostgreSQL vers le disque : {}", cheminUrl);
                                         return new FileSystemResource(localTarget);
                                     } catch (IOException ioEx) {
                                         return new ByteArrayResource(bytes) {
@@ -79,10 +79,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
                                 }
                             }
                         } catch (Exception dbEx) {
-                            log.warn("Erreur lors de la récupération du média '{}' depuis MySQL : {}", cheminUrl, dbEx.getMessage());
+                            log.warn("Erreur lors de la récupération du média '{}' depuis PostgreSQL : {}", cheminUrl, dbEx.getMessage());
                         }
 
-                        // 3. Fallback gracieux pour les anciens fichiers orphelins perdus avant la persistance MySQL
+                        // 3. Fallback gracieux pour les anciens fichiers orphelins perdus avant la persistance PostgreSQL
                         Resource fallback = resolveFallbackResource(cleanSubPath, uploadDirectory);
                         if (fallback != null) {
                             return fallback;
@@ -95,7 +95,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     /**
      * Fournit un média de secours de la même catégorie lorsqu'une ancienne URL pointe vers un fichier
-     * qui avait été effacé par le disque éphémère de Render avant la mise en place de la persistance MySQL.
+     * qui avait été effacé par le disque éphémère de Render avant la mise en place de la persistance PostgreSQL.
      */
     private Resource resolveFallbackResource(String cleanSubPath, Path uploadDirectory) {
         try {

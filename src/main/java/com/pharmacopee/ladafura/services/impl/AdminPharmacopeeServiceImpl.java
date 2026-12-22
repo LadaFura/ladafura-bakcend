@@ -206,7 +206,7 @@ public class AdminPharmacopeeServiceImpl implements IAdminPharmacopeeService {
             utilisateurRepository.findById(praticienId).ifPresent(u -> {
                 if (u.getRole() == com.pharmacopee.ladafura.enums.Role.PHARMACOPEE) {
                     entityManager.createNativeQuery(
-                            "INSERT IGNORE INTO praticiens_pharmacopees (praticien_id, pharmacopee_id) VALUES (:pratId, :pharmaId)"
+                            "INSERT INTO praticiens_pharmacopees (praticien_id, pharmacopee_id) VALUES (:pratId, :pharmaId) ON CONFLICT DO NOTHING"
                     )
                     .setParameter("pratId", praticienId)
                     .setParameter("pharmaId", pharmacopee.getId())
@@ -262,10 +262,12 @@ public class AdminPharmacopeeServiceImpl implements IAdminPharmacopeeService {
                 entityManager.createNativeQuery(
                         "INSERT INTO praticiens (id, plan_abonnement, quota_max_structures, est_praticien_principal, specialite) " +
                         "VALUES (:id, 'GRATUIT', 2, :principal, 'Médecine traditionnelle & Pharmacopée') " +
-                        "ON DUPLICATE KEY UPDATE est_praticien_principal = IF(:principal = 1, 1, est_praticien_principal)"
+                        // Un praticien déjà principal le reste.
+                        "ON CONFLICT (id) DO UPDATE SET est_praticien_principal = " +
+                        "praticiens.est_praticien_principal OR EXCLUDED.est_praticien_principal"
                 )
                 .setParameter("id", userId)
-                .setParameter("principal", isPrincipal ? 1 : 0)
+                .setParameter("principal", isPrincipal)
                 .executeUpdate();
             }
         });

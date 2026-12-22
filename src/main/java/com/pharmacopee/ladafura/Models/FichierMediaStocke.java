@@ -8,7 +8,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -47,8 +46,9 @@ public class FichierMediaStocke {
     @Column(name = "taille", nullable = false)
     private Long taille;
 
-    @Lob
-    @Column(name = "donnees", columnDefinition = "LONGBLOB", nullable = false)
+    // Sans @Lob : sur PostgreSQL, byte[] est stocké en BYTEA dans la ligne. Avec @Lob, Hibernate
+    // utiliserait un « large object » (oid) séparé, que la suppression de la ligne ne purge pas.
+    @Column(name = "donnees", nullable = false)
     private byte[] donnees;
 
     @Column(name = "date_creation", nullable = false)

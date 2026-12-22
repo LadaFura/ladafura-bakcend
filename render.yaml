@@ -1,3 +1,7 @@
+# Base PostgreSQL : hébergée chez Neon (offre gratuite, sans expiration), hors de Render.
+# Le service web a été créé à la main dans le tableau de bord : ce fichier documente sa
+# configuration, il n'est pas synchronisé comme Blueprint.
+
 services:
   - type: web
     name: ladafura-backend
@@ -7,22 +11,23 @@ services:
     dockerfilePath: Dockerfile
     healthCheckPath: /actuator/health
     envVars:
-      # Base MySQL Aiven `ladafura` (Render ne propose pas de MySQL managé).
-      # DB_HOST / DB_PORT : à reprendre de la console Aiven si le service MySQL est recréé.
+      # Connexion à la base Neon : valeurs à saisir dans le tableau de bord (console Neon >
+      # Connect, connexion DIRECTE sans « -pooler »). L'URL postgresql:// de Neon n'est pas
+      # une URL JDBC : hôte, port, base, utilisateur et mot de passe sont séparés.
       - key: DB_HOST
-        value: mysql-1c8d47a6-coulibalyibrahimasoly-b93a.a.aivencloud.com
+        sync: false
       - key: DB_PORT
-        value: "14523"
+        value: "5432"
       - key: DB_NAME
-        value: ladafura
+        sync: false
       - key: DB_USERNAME
-        value: avnadmin
+        sync: false
       - key: DB_PASSWORD
         sync: false
-      # Premier déploiement : le pilote crée la base `ladafura` si elle n'existe pas.
-      - key: DB_CREATE_IF_MISSING
-        value: "true"
-      # Flyway crée et fait évoluer le schéma (V1 à V5).
+      # Neon exige TLS.
+      - key: DB_SSL_MODE
+        value: require
+      # Flyway crée et fait évoluer le schéma (V1 à V5, dialecte PostgreSQL).
       - key: FLYWAY_ENABLED
         value: "true"
       # Échéances d'abonnements : exige V4 et V5, appliquées par Flyway au démarrage.

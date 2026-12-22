@@ -31,7 +31,7 @@ import lombok.Setter;
  *       visible et utilisable uniquement dans sa pharmacopée.</li>
  * </ul>
  * L'unicité du code des rôles système (pharmacopee NULL) est garantie par le service,
- * MySQL n'appliquant pas les contraintes UNIQUE sur les valeurs NULL.
+ * PostgreSQL considérant les valeurs NULL comme distinctes dans une contrainte UNIQUE.
  */
 @Entity
 @Table(name = "roles_pharmacopee",

@@ -24,7 +24,11 @@ public interface JournalAuditRepository extends JpaRepository<JournalAudit, Long
 
     Page<JournalAudit> findAllByOrderByDateActionDesc(Pageable pageable);
 
-    /** Recherche filtrée, du plus récent au plus ancien ; chaque filtre est facultatif. */
+    /**
+     * Recherche filtrée, du plus récent au plus ancien ; chaque filtre est facultatif.
+     * cast(... as LocalDateTime) : PostgreSQL ne sait pas typer un paramètre date nul
+     * testé seul (« could not determine data type of parameter »).
+     */
     @EntityGraph(attributePaths = {"utilisateur", "pharmacopee"})
     @Query("""
            select j from JournalAudit j
@@ -32,8 +36,8 @@ public interface JournalAuditRepository extends JpaRepository<JournalAudit, Long
              and (:action is null or j.action = :action)
              and (:origine is null or j.origine = :origine)
              and (:typeEntite is null or j.typeEntite = :typeEntite)
-             and (:debut is null or j.dateAction >= :debut)
-             and (:fin is null or j.dateAction <= :fin)
+             and (cast(:debut as LocalDateTime) is null or j.dateAction >= :debut)
+             and (cast(:fin as LocalDateTime) is null or j.dateAction <= :fin)
            order by j.dateAction desc, j.id desc
            """)
     Page<JournalAudit> rechercher(@Param("pharmacopeeId") Long pharmacopeeId, @Param("action") TypeActionAudit action,

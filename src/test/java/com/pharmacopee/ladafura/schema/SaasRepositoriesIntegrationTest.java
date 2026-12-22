@@ -64,8 +64,8 @@ import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeAuthService;
 import com.pharmacopee.ladafura.services.interfaces.IPharmacopeeMouvementStockService;
 
 /**
- * Vérifie sur une base MySQL VIERGE les requêtes écrites à la main des repositories SaaS.
- * Mêmes prérequis que {@link SchemaMigrationIntegrationTest}. Ne JAMAIS pointer vers Aiven.
+ * Vérifie sur une base PostgreSQL VIERGE les requêtes écrites à la main des repositories SaaS.
+ * Mêmes prérequis que {@link SchemaMigrationIntegrationTest}. Ne JAMAIS pointer vers une base distante (Render).
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -77,7 +77,7 @@ class SaasRepositoriesIntegrationTest {
     @DynamicPropertySource
     static void proprietes(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> System.getenv("LADAFURA_TEST_DB_URL"));
-        registry.add("spring.datasource.username", () -> envOuDefaut("LADAFURA_TEST_DB_USER", "root"));
+        registry.add("spring.datasource.username", () -> envOuDefaut("LADAFURA_TEST_DB_USER", "postgres"));
         registry.add("spring.datasource.password", () -> envOuDefaut("LADAFURA_TEST_DB_PASSWORD", ""));
         registry.add("spring.flyway.enabled", () -> "true");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");

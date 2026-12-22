@@ -100,7 +100,7 @@ public class AdminUserServiceImpl implements IAdminUserService {
         String firebaseUid = firebaseAuthService.createUser(request.getEmail(), request.getMotDePasse(), displayName);
         firebaseAuthService.setRole(firebaseUid, request.getRole().name());
 
-        // 2. Persistance dans MySQL selon le type de compte (SANS enregistrer le mot de passe)
+        // 2. Persistance dans PostgreSQL selon le type de compte (SANS enregistrer le mot de passe)
         Utilisateur user;
         if (request.getRole() == Role.AGENT_COLLECTE) {
             AgentCollecte agent = new AgentCollecte();

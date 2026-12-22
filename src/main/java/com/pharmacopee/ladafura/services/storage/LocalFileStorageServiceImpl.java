@@ -57,7 +57,7 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
 
     /**
      * Au démarrage de l'application (notamment sur Render après un redéploiement Docker),
-     * synchronise les fichiers entre le disque local et la base de données MySQL Aiven Cloud.
+     * synchronise les fichiers entre le disque local et la base de données PostgreSQL.
      */
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -68,7 +68,7 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
                 Files.createDirectories(rootUploadPath);
             }
 
-            // 1. Sauvegarder en base MySQL les fichiers présents localement dans uploads/ mais absents de la BDD
+            // 1. Sauvegarder en base PostgreSQL les fichiers présents localement dans uploads/ mais absents de la BDD
             try (Stream<Path> paths = Files.walk(rootUploadPath)) {
                 paths.filter(Files::isRegularFile).forEach(filePath -> {
                     try {
@@ -88,15 +88,15 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
                                     .dateCreation(LocalDateTime.now())
                                     .build();
                             fichierMediaStockeRepository.save(entity);
-                            log.info("Média local synchronisé vers MySQL : {}", cheminUrl);
+                            log.info("Média local synchronisé vers PostgreSQL : {}", cheminUrl);
                         }
                     } catch (Exception ex) {
-                        log.warn("Impossible de synchroniser le fichier local {} vers MySQL : {}", filePath, ex.getMessage());
+                        log.warn("Impossible de synchroniser le fichier local {} vers PostgreSQL : {}", filePath, ex.getMessage());
                     }
                 });
             }
 
-            // 2. Restaurer sur le disque local tous les fichiers présents dans MySQL mais effacés du conteneur (ex: Render)
+            // 2. Restaurer sur le disque local tous les fichiers présents dans PostgreSQL mais effacés du conteneur (ex: Render)
             List<FichierMediaStocke> storedFiles = fichierMediaStockeRepository.findAll();
             int restoredCount = 0;
             for (FichierMediaStocke stored : storedFiles) {
@@ -111,7 +111,7 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
                 }
             }
             if (restoredCount > 0) {
-                log.info("{} fichier(s) média restauré(s) depuis MySQL vers le disque local '{}'.", restoredCount, rootUploadPath);
+                log.info("{} fichier(s) média restauré(s) depuis PostgreSQL vers le disque local '{}'.", restoredCount, rootUploadPath);
             }
         } catch (Exception e) {
             log.warn("Erreur mineure lors de la synchronisation initiale des médias : {}", e.getMessage());
@@ -152,7 +152,7 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
                     return cloudinaryUrl;
                 }
             } catch (Exception ex) {
-                log.warn("Échec de l'envoi vers Cloudinary ({}), bascule automatique sur le stockage persistant MySQL + Disque.", ex.getMessage());
+                log.warn("Échec de l'envoi vers Cloudinary ({}), bascule automatique sur le stockage persistant PostgreSQL + Disque.", ex.getMessage());
             }
         }
 
@@ -196,7 +196,7 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
             Path targetPath = targetDirectory.resolve(uniqueFileName);
             Files.write(targetPath, fileBytes);
 
-            // 2. Persistance dans MySQL (Aiven Cloud) pour survivre aux redémarrages/redéploiements de Render
+            // 2. Persistance dans PostgreSQL pour survivre aux redémarrages/redéploiements de Render
             String resolvedMimeType = !baseContentType.isBlank() ? baseContentType : detectContentType(uniqueFileName);
             Optional<FichierMediaStocke> existing = fichierMediaStockeRepository.findByChemin(cheminUrl);
             FichierMediaStocke mediaStocke = existing.orElseGet(FichierMediaStocke::new);
@@ -208,7 +208,7 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
             mediaStocke.setDateCreation(LocalDateTime.now());
             fichierMediaStockeRepository.save(mediaStocke);
 
-            log.info("Fichier stocké avec succès (Disque + MySQL) sous : {} ({} octets)", cheminUrl, fileBytes.length);
+            log.info("Fichier stocké avec succès (Disque + PostgreSQL) sous : {} ({} octets)", cheminUrl, fileBytes.length);
             return cheminUrl;
         } catch (IOException e) {
             log.error("Échec du stockage du fichier", e);
@@ -226,10 +226,10 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
         try {
             if (fichierMediaStockeRepository.existsByChemin(fileUrl)) {
                 fichierMediaStockeRepository.deleteByChemin(fileUrl);
-                log.info("Fichier supprimé de la base MySQL : {}", fileUrl);
+                log.info("Fichier supprimé de la base PostgreSQL : {}", fileUrl);
             }
         } catch (Exception e) {
-            log.warn("Impossible de supprimer le fichier '{}' de MySQL : {}", fileUrl, e.getMessage());
+            log.warn("Impossible de supprimer le fichier '{}' de PostgreSQL : {}", fileUrl, e.getMessage());
         }
 
         try {

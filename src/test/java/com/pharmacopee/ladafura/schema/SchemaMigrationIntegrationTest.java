@@ -43,17 +43,18 @@ import com.pharmacopee.ladafura.repository.RolePharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.RolePlateformePermissionRepository;
 
 /**
- * Vérifie les migrations Flyway V1→V5 sur une base MySQL VIERGE :
+ * Vérifie les migrations Flyway V1→V5 sur une base PostgreSQL VIERGE :
  * application des scripts, validation du schéma par Hibernate (ddl-auto=validate),
  * catalogue des rôles/permissions et isolation des permissions entre pharmacopées.
  * <p>
  * Test désactivé par défaut. Il ne s'exécute que si une base dédiée est fournie :
  * <pre>
- * LADAFURA_TEST_DB_URL='jdbc:mysql://127.0.0.1:3306/ladafura_test?useSSL=false&amp;allowPublicKeyRetrieval=true' \
- * LADAFURA_TEST_DB_USER=root LADAFURA_TEST_DB_PASSWORD= \
+ * docker run --rm -d -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=motdepasse-local -e POSTGRES_DB=ladafura_test postgres:17
+ * LADAFURA_TEST_DB_URL='jdbc:postgresql://127.0.0.1:5433/ladafura_test' \
+ * LADAFURA_TEST_DB_USER=postgres LADAFURA_TEST_DB_PASSWORD=motdepasse-local \
  * ./mvnw test -Dtest=SchemaMigrationIntegrationTest
  * </pre>
- * Ne JAMAIS pointer cette variable vers la base Aiven.
+ * Ne JAMAIS pointer cette variable vers une base distante (Render).
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -63,7 +64,7 @@ class SchemaMigrationIntegrationTest {
     @DynamicPropertySource
     static void proprietes(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> System.getenv("LADAFURA_TEST_DB_URL"));
-        registry.add("spring.datasource.username", () -> envOuDefaut("LADAFURA_TEST_DB_USER", "root"));
+        registry.add("spring.datasource.username", () -> envOuDefaut("LADAFURA_TEST_DB_USER", "postgres"));
         registry.add("spring.datasource.password", () -> envOuDefaut("LADAFURA_TEST_DB_PASSWORD", ""));
         registry.add("spring.flyway.enabled", () -> "true");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");

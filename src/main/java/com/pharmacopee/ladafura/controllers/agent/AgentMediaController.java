@@ -32,7 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 @PreAuthorize("hasAuthority('ROLE_AGENT_COLLECTE')")
-@Tag(name = "Agent - Médias de Collecte", description = "Endpoints réservés aux agents de collecte pour associer, téléverser et gérer les photos d'échantillons et enregistrements audio de témoignages oraux. Les fichiers lourds sont stockés en dehors de MySQL.")
+@Tag(name = "Agent - Médias de Collecte", description = "Endpoints réservés aux agents de collecte pour associer, téléverser et gérer les photos d'échantillons et enregistrements audio de témoignages oraux. Les fichiers lourds sont stockés en dehors de PostgreSQL.")
 public class AgentMediaController {
 
     private final IAgentMediaService agentMediaService;

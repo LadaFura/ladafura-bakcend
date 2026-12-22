@@ -60,7 +60,7 @@ public class AdminUserController {
     }
 
     @PostMapping
-    @Operation(summary = "Créer un utilisateur", description = "Provisionne un utilisateur dans Firebase Authentication et l'enregistre en base MySQL avec son rôle.")
+    @Operation(summary = "Créer un utilisateur", description = "Provisionne un utilisateur dans Firebase Authentication et l'enregistre en base PostgreSQL avec son rôle.")
     @ApiResponse(responseCode = "201", description = "Utilisateur créé avec succès")
     @ApiResponse(responseCode = "400", description = "Données d'entrée invalides")
     @ApiResponse(responseCode = "409", description = "Conflit - Adresse email déjà utilisée")
@@ -102,7 +102,7 @@ public class AdminUserController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Supprimer un utilisateur", description = "Supprime définitivement le compte utilisateur dans MySQL et dans Firebase Authentication.")
+    @Operation(summary = "Supprimer un utilisateur", description = "Supprime définitivement le compte utilisateur dans PostgreSQL et dans Firebase Authentication.")
     @ApiResponse(responseCode = "204", description = "Utilisateur supprimé avec succès")
     @ApiResponse(responseCode = "404", description = "Utilisateur introuvable")
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {

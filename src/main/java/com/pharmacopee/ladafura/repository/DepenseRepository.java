@@ -19,12 +19,16 @@ public interface DepenseRepository extends JpaRepository<Depense, Long> {
 
     Optional<Depense> findByIdAndPharmacopeeId(Long id, Long pharmacopeeId);
 
-    /** Liste d'une pharmacopée, période facultative. */
+    /**
+     * Liste d'une pharmacopée, période facultative.
+     * cast(... as LocalDateTime) : PostgreSQL ne sait pas typer un paramètre date nul
+     * testé seul (« could not determine data type of parameter »).
+     */
     @Query("""
            select d from Depense d
            where d.pharmacopee.id = :pharmacopeeId
-             and (:debut is null or d.dateDepense >= :debut)
-             and (:fin is null or d.dateDepense <= :fin)
+             and (cast(:debut as LocalDateTime) is null or d.dateDepense >= :debut)
+             and (cast(:fin as LocalDateTime) is null or d.dateDepense <= :fin)
            order by d.dateDepense desc, d.id desc
            """)
     Page<Depense> rechercher(@Param("pharmacopeeId") Long pharmacopeeId, @Param("debut") java.time.LocalDateTime debut,
