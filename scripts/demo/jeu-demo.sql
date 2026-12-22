@@ -10,6 +10,7 @@
 --             ou lancé en local :
 --               docker exec -i ladafura-postgres psql -U ladafura -d ladafura -v ON_ERROR_STOP=1 < scripts/demo/jeu-demo.sql
 -- Garde-fou : refuse de s'exécuter si la table plantes contient déjà des données.
+-- Photos    : lancer ensuite scripts/demo/photos-demo.sql (Wikimedia, domaine public / CC0).
 -- Retour    : base locale, ladafura/scripts/dev/base-locale.sh --reinitialiser. En production,
 --             supprimer les lignes créées (officines et produits suffixés « (démo) »).
 --
