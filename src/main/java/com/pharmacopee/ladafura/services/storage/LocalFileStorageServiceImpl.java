@@ -12,15 +12,18 @@ import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -58,64 +61,85 @@ public class LocalFileStorageServiceImpl implements IFileStorageService {
     /**
      * Au démarrage de l'application (notamment sur Render après un redéploiement Docker),
      * synchronise les fichiers entre le disque local et la base de données PostgreSQL.
+     *
+     * <p>Exécutée en tâche de fond ({@code @Async}) pour ne pas retarder la disponibilité du
+     * service, et fichier par fichier, sans transaction globale : seuls les chemins sont lus
+     * en bloc, le contenu d'un média n'est chargé que s'il manque d'un côté. L'ancienne version
+     * chargeait tous les médias en une transaction et faisait dépasser les 512 Mo de l'offre
+     * gratuite de Render.</p>
      */
+    @Async
     @EventListener(ApplicationReadyEvent.class)
-    @Transactional
     public void syncMediaFilesOnStartup() {
         try {
             Path rootUploadPath = Paths.get(baseUploadDir).toAbsolutePath().normalize();
             if (!Files.exists(rootUploadPath)) {
                 Files.createDirectories(rootUploadPath);
             }
-
-            // 1. Sauvegarder en base PostgreSQL les fichiers présents localement dans uploads/ mais absents de la BDD
-            try (Stream<Path> paths = Files.walk(rootUploadPath)) {
-                paths.filter(Files::isRegularFile).forEach(filePath -> {
-                    try {
-                        Path relative = rootUploadPath.relativize(filePath);
-                        String normalizedRelative = relative.toString().replace("\\", "/");
-                        String cheminUrl = "/" + baseUploadDir + "/" + normalizedRelative;
-
-                        if (!fichierMediaStockeRepository.existsByChemin(cheminUrl)) {
-                            byte[] bytes = Files.readAllBytes(filePath);
-                            String contentType = detectContentType(filePath.getFileName().toString());
-                            FichierMediaStocke entity = FichierMediaStocke.builder()
-                                    .chemin(cheminUrl)
-                                    .nomOriginal(filePath.getFileName().toString())
-                                    .contentType(contentType)
-                                    .taille((long) bytes.length)
-                                    .donnees(bytes)
-                                    .dateCreation(LocalDateTime.now())
-                                    .build();
-                            fichierMediaStockeRepository.save(entity);
-                            log.info("Média local synchronisé vers PostgreSQL : {}", cheminUrl);
-                        }
-                    } catch (Exception ex) {
-                        log.warn("Impossible de synchroniser le fichier local {} vers PostgreSQL : {}", filePath, ex.getMessage());
-                    }
-                });
-            }
-
-            // 2. Restaurer sur le disque local tous les fichiers présents dans PostgreSQL mais effacés du conteneur (ex: Render)
-            List<FichierMediaStocke> storedFiles = fichierMediaStockeRepository.findAll();
-            int restoredCount = 0;
-            for (FichierMediaStocke stored : storedFiles) {
-                if (stored.getChemin() != null && stored.getChemin().startsWith("/" + baseUploadDir + "/") && stored.getDonnees() != null) {
-                    String relativeSubPath = stored.getChemin().substring(("/" + baseUploadDir + "/").length());
-                    Path localTarget = rootUploadPath.resolve(relativeSubPath).normalize();
-                    if (!Files.exists(localTarget)) {
-                        Files.createDirectories(localTarget.getParent());
-                        Files.write(localTarget, stored.getDonnees());
-                        restoredCount++;
-                    }
-                }
-            }
-            if (restoredCount > 0) {
-                log.info("{} fichier(s) média restauré(s) depuis PostgreSQL vers le disque local '{}'.", restoredCount, rootUploadPath);
-            }
+            Set<String> cheminsEnBase = new HashSet<>(fichierMediaStockeRepository.findAllChemins());
+            int envoyes = envoyerFichiersLocauxAbsentsDeLaBase(rootUploadPath, cheminsEnBase);
+            int restaures = restaurerFichiersAbsentsDuDisque(rootUploadPath, cheminsEnBase);
+            log.info("Synchronisation des médias terminée : {} envoyé(s) vers PostgreSQL, {} restauré(s) sur le disque.",
+                    envoyes, restaures);
         } catch (Exception e) {
             log.warn("Erreur mineure lors de la synchronisation initiale des médias : {}", e.getMessage());
         }
+    }
+
+    /** Enregistre en base les fichiers présents dans uploads/ mais absents de la base. */
+    private int envoyerFichiersLocauxAbsentsDeLaBase(Path rootUploadPath, Set<String> cheminsEnBase) throws IOException {
+        int envoyes = 0;
+        try (Stream<Path> paths = Files.walk(rootUploadPath)) {
+            for (Path filePath : (Iterable<Path>) paths.filter(Files::isRegularFile)::iterator) {
+                String normalizedRelative = rootUploadPath.relativize(filePath).toString().replace("\\", "/");
+                String cheminUrl = "/" + baseUploadDir + "/" + normalizedRelative;
+                if (cheminsEnBase.contains(cheminUrl)) {
+                    continue;
+                }
+                try {
+                    byte[] bytes = Files.readAllBytes(filePath);
+                    fichierMediaStockeRepository.save(FichierMediaStocke.builder()
+                            .chemin(cheminUrl)
+                            .nomOriginal(filePath.getFileName().toString())
+                            .contentType(detectContentType(filePath.getFileName().toString()))
+                            .taille((long) bytes.length)
+                            .donnees(bytes)
+                            .dateCreation(LocalDateTime.now())
+                            .build());
+                    cheminsEnBase.add(cheminUrl);
+                    envoyes++;
+                } catch (Exception ex) {
+                    log.warn("Impossible de synchroniser le fichier local {} vers PostgreSQL : {}", filePath, ex.getMessage());
+                }
+            }
+        }
+        return envoyes;
+    }
+
+    /** Réécrit sur le disque les médias présents en base mais effacés du conteneur (ex. Render). */
+    private int restaurerFichiersAbsentsDuDisque(Path rootUploadPath, Set<String> cheminsEnBase) {
+        String prefixe = "/" + baseUploadDir + "/";
+        int restaures = 0;
+        for (String chemin : cheminsEnBase) {
+            if (chemin == null || !chemin.startsWith(prefixe)) {
+                continue;
+            }
+            Path localTarget = rootUploadPath.resolve(chemin.substring(prefixe.length())).normalize();
+            if (!localTarget.startsWith(rootUploadPath) || Files.exists(localTarget)) {
+                continue;
+            }
+            try {
+                Optional<FichierMediaStocke> stocke = fichierMediaStockeRepository.findByChemin(chemin);
+                if (stocke.isPresent() && stocke.get().getDonnees() != null) {
+                    Files.createDirectories(localTarget.getParent());
+                    Files.write(localTarget, stocke.get().getDonnees());
+                    restaures++;
+                }
+            } catch (Exception ex) {
+                log.warn("Impossible de restaurer le média {} sur le disque : {}", chemin, ex.getMessage());
+            }
+        }
+        return restaures;
     }
 
     @Override
