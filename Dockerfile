@@ -38,12 +38,7 @@ RUN chown ladafura:ladafura app.jar
 USER ladafura
 
 # Configuration mémoire JVM adaptée aux conteneurs cloud (Render 512MB RAM)
-# Réglages mémoire pour l'offre gratuite de Render (512 Mo pour tout le conteneur) :
-# tas limité à 40 % de la mémoire, métaspace et cache de code bornés, piles réduites, GC série
-# (le plus économe), compilation JIT simple. Mesuré dans Docker limité à 512 Mo : environ 400 Mo
-# pour le processus sous charge. Les 75 % précédents laissaient Java dépasser 512 Mo
-# (tas + métaspace + fils), et Render arrêtait l'instance. Surchargeable par la variable JAVA_OPTS.
-ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=40.0 -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
 
 EXPOSE 8080
 
