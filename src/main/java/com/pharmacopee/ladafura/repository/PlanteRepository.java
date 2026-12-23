@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,4 +55,21 @@ public interface PlanteRepository extends JpaRepository<Plante, Long> {
 
     @Query("SELECT p FROM Plante p WHERE p.statut = :statut AND COALESCE(p.nombreConsultations, 0) > 0 ORDER BY p.nombreConsultations DESC, p.id ASC")
     List<Plante> findTopConsultedByStatut(@Param("statut") StatutPlante statut, Pageable pageable);
+
+    /** Liste de l'administration : filtres cumulés, texte cherché sur toutes les fiches. */
+    @Query("SELECT p FROM Plante p " +
+            "WHERE p.statut IN :statuts " +
+            "AND (:motif = '%%' " +
+            "OR EXISTS (SELECT n.id FROM NomPlante n " +
+            "WHERE n.plante = p " +
+            "AND (LOWER(n.nom) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(n.langue) LIKE LOWER(:motif) ESCAPE '!')) " +
+            "OR EXISTS (SELECT m.id FROM p.maladies m " +
+            "WHERE LOWER(m.nom) LIKE LOWER(:motif) ESCAPE '!') " +
+            "OR LOWER(p.nomScientifique) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(p.description) LIKE LOWER(:motif) ESCAPE '!')")
+    Page<Plante> rechercher(
+            @Param("statuts") Collection<StatutPlante> statuts,
+            @Param("motif") String motif,
+            Pageable pageable);
 }

@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.services.impl;
 
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -32,6 +33,7 @@ import com.pharmacopee.ladafura.repository.LocalisationRepository;
 import com.pharmacopee.ladafura.repository.PharmacopeeRepository;
 import com.pharmacopee.ladafura.repository.UtilisateurRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminPharmacopeeService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,13 +57,11 @@ public class AdminPharmacopeeServiceImpl implements IAdminPharmacopeeService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminPharmacopeeSummaryResponse> getAllPharmacopees(StatutPharmacopee statut, Pageable pageable) {
+    public Page<AdminPharmacopeeSummaryResponse> getAllPharmacopees(StatutPharmacopee statut, String search, Pageable pageable) {
         log.info("Récupération paginée des pharmacopées (statut={})", statut);
-        Page<Pharmacopee> page = (statut != null)
-                ? pharmacopeeRepository.findByStatut(statut, pageable)
-                : pharmacopeeRepository.findAll(pageable);
-
-        return page.map(pharmacopeeMapper::toSummaryDto);
+        return pharmacopeeRepository.rechercher(statut != null ? EnumSet.of(statut) : EnumSet.allOf(StatutPharmacopee.class),
+                        MotifRecherche.contient(search), MotifRecherche.contientSansEspace(search), pageable)
+                .map(pharmacopeeMapper::toSummaryDto);
     }
 
     @Override

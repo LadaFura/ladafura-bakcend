@@ -1,5 +1,7 @@
 package com.pharmacopee.ladafura.services.impl;
 
+import java.util.EnumSet;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -14,6 +16,7 @@ import com.pharmacopee.ladafura.exceptions.ResourceNotFoundException;
 import com.pharmacopee.ladafura.mappers.AdminCollecteMapper;
 import com.pharmacopee.ladafura.repository.CollecteRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminCollecteService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,13 +38,10 @@ public class AdminCollecteServiceImpl implements IAdminCollecteService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminCollecteSummaryResponse> getAllCollectes(StatutCollecte statut, Pageable pageable) {
+    public Page<AdminCollecteSummaryResponse> getAllCollectes(StatutCollecte statut, String search, Pageable pageable) {
         log.info("Récupération paginée des collectes (statut={})", statut);
-        Page<Collecte> page = (statut != null)
-                ? collecteRepository.findByStatut(statut, pageable)
-                : collecteRepository.findAll(pageable);
-
-        return page.map(collecteMapper::toSummaryDto);
+        return collecteRepository.rechercher(statut != null ? EnumSet.of(statut) : EnumSet.allOf(StatutCollecte.class), MotifRecherche.contient(search), pageable)
+                .map(collecteMapper::toSummaryDto);
     }
 
     @Override

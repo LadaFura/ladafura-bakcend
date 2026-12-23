@@ -1,6 +1,7 @@
 package com.pharmacopee.ladafura.services.impl;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import com.pharmacopee.ladafura.repository.UtilisateurRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminUserService;
 import com.pharmacopee.ladafura.services.interfaces.IConnexionTelephoneService;
 import com.pharmacopee.ladafura.services.interfaces.IFirebaseAuthService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,18 +55,12 @@ public class AdminUserServiceImpl implements IAdminUserService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminUserResponse> getAllUsers(Role role, StatutUtilisateur statut, Pageable pageable) {
+    public Page<AdminUserResponse> getAllUsers(Role role, StatutUtilisateur statut, String search, Pageable pageable) {
+        // Le texte cherché peut être un nom ou un numéro : il n'est pas écrit dans les journaux.
         log.info("Récupération paginée des utilisateurs (role={}, statut={})", role, statut);
-        Page<Utilisateur> page;
-        if (role != null && statut != null) {
-            page = utilisateurRepository.findByRoleAndStatut(role, statut, pageable);
-        } else if (role != null) {
-            page = utilisateurRepository.findByRole(role, pageable);
-        } else if (statut != null) {
-            page = utilisateurRepository.findByStatut(statut, pageable);
-        } else {
-            page = utilisateurRepository.findAll(pageable);
-        }
+        Page<Utilisateur> page = utilisateurRepository.rechercher(role != null ? EnumSet.of(role) : EnumSet.allOf(Role.class),
+                statut != null ? EnumSet.of(statut) : EnumSet.allOf(StatutUtilisateur.class),
+                MotifRecherche.contient(search), MotifRecherche.contientSansEspace(search), pageable);
         return page.map(u -> {
             AdminUserResponse resp = userMapper.toDto(u);
             if (u.getRole() == Role.PHARMACOPEE) {

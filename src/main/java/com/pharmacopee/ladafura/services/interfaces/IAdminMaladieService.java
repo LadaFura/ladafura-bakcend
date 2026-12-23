@@ -5,10 +5,11 @@ import org.springframework.data.domain.Pageable;
 
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladieRequest;
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladieResponse;
+import com.pharmacopee.ladafura.enums.CategorieMaladie;
 
 public interface IAdminMaladieService {
 
-    Page<AdminMaladieResponse> getAllMaladies(String search, Pageable pageable);
+    Page<AdminMaladieResponse> getAllMaladies(CategorieMaladie categorie, String search, Pageable pageable);
 
     AdminMaladieResponse getMaladieById(Long id);
 

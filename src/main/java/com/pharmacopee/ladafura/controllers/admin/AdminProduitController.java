@@ -5,6 +5,8 @@ import java.util.List;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,13 +44,14 @@ public class AdminProduitController {
     private final IAdminProduitService produitService;
 
     @GetMapping
-    @Operation(summary = "Lister les produits avec pagination et filtres", description = "Permet de filtrer par statut (EN_ATTENTE, VALIDE, REJETE, ARCHIVE) et par catégorie.")
+    @Operation(summary = "Lister les produits avec pagination et filtres", description = "Permet de filtrer par statut (EN_ATTENTE, VALIDE, REJETE, ARCHIVE) et par catégorie. Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des produits")
     public ResponseEntity<Page<AdminProduitResponse>> getAllProduits(
             @RequestParam(required = false) StatutProduit statut,
             @RequestParam(required = false) Long categorieId,
-            @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(produitService.getAllProduits(statut, categorieId, pageable));
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(produitService.getAllProduits(statut, categorieId, search, pageable));
     }
 
     @GetMapping("/{id}")

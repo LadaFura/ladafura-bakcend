@@ -16,11 +16,13 @@ import com.pharmacopee.ladafura.Models.Plante;
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladiePlanteDto;
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladieRequest;
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladieResponse;
+import com.pharmacopee.ladafura.enums.CategorieMaladie;
 import com.pharmacopee.ladafura.exceptions.ConflictException;
 import com.pharmacopee.ladafura.exceptions.ResourceNotFoundException;
 import com.pharmacopee.ladafura.repository.MaladieRepository;
 import com.pharmacopee.ladafura.repository.PlanteRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminMaladieService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,13 +38,10 @@ public class AdminMaladieServiceImpl implements IAdminMaladieService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminMaladieResponse> getAllMaladies(String search, Pageable pageable) {
-        log.info("Récupération paginée des maladies (search={})", search);
-        Page<Maladie> page = (search != null && !search.trim().isEmpty())
-                ? maladieRepository.findByNomContainingIgnoreCase(search.trim(), pageable)
-                : maladieRepository.findAll(pageable);
-
-        return page.map(this::toResponse);
+    public Page<AdminMaladieResponse> getAllMaladies(CategorieMaladie categorie, String search, Pageable pageable) {
+        log.info("Récupération paginée des maladies (categorie={}, search={})", categorie, search);
+        return maladieRepository.rechercher(categorie, MotifRecherche.contient(search), pageable)
+                .map(this::toResponse);
     }
 
     @Override
@@ -65,6 +64,9 @@ public class AdminMaladieServiceImpl implements IAdminMaladieService {
         Maladie maladie = Maladie.builder()
                 .nom(request.getNom().trim())
                 .description(request.getDescription())
+                .categorie(request.getCategorie())
+                .gravite(request.getGravite())
+                .symptomes(nettoyer(request.getSymptomes()))
                 .plantes(new HashSet<>())
                 .build();
 
@@ -96,6 +98,10 @@ public class AdminMaladieServiceImpl implements IAdminMaladieService {
 
         maladie.setNom(request.getNom().trim());
         maladie.setDescription(request.getDescription());
+        maladie.setCategorie(request.getCategorie());
+        maladie.setGravite(request.getGravite());
+        maladie.getSymptomes().clear();
+        maladie.getSymptomes().addAll(nettoyer(request.getSymptomes()));
 
         if (request.getPlanteIds() != null) {
             // Détacher les anciennes
@@ -131,6 +137,10 @@ public class AdminMaladieServiceImpl implements IAdminMaladieService {
         maladieRepository.delete(maladie);
     }
 
+    private static List<String> nettoyer(List<String> symptomes) {
+        return symptomes == null ? List.of() : symptomes.stream().map(String::trim).distinct().toList();
+    }
+
     private AdminMaladieResponse toResponse(Maladie maladie) {
         List<AdminMaladiePlanteDto> planteDtos = (maladie.getPlantes() != null)
                 ? maladie.getPlantes().stream()
@@ -152,6 +162,9 @@ public class AdminMaladieServiceImpl implements IAdminMaladieService {
                 .id(maladie.getId())
                 .nom(maladie.getNom())
                 .description(maladie.getDescription())
+                .categorie(maladie.getCategorie())
+                .gravite(maladie.getGravite())
+                .symptomes(List.copyOf(maladie.getSymptomes()))
                 .nbPlantes(planteDtos.size())
                 .plantes(planteDtos)
                 .build();

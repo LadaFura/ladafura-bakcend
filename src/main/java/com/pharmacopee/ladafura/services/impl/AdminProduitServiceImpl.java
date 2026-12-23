@@ -1,6 +1,7 @@
 package com.pharmacopee.ladafura.services.impl;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -31,6 +32,7 @@ import com.pharmacopee.ladafura.repository.MaladieRepository;
 import com.pharmacopee.ladafura.repository.PlanteRepository;
 import com.pharmacopee.ladafura.repository.ProduitRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminProduitService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,17 +51,11 @@ public class AdminProduitServiceImpl implements IAdminProduitService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminProduitResponse> getAllProduits(StatutProduit statut, Long categorieId, Pageable pageable) {
-        log.info("Récupération paginée des produits (statut={}, categorieId={})", statut, categorieId);
-        Page<Produit> page;
-        if (statut != null) {
-            page = produitRepository.findByStatut(statut, pageable);
-        } else if (categorieId != null) {
-            page = produitRepository.findByCategorieId(categorieId, pageable);
-        } else {
-            page = produitRepository.findAll(pageable);
-        }
-        return page.map(produitMapper::toDto);
+    public Page<AdminProduitResponse> getAllProduits(StatutProduit statut, Long categorieId, String search, Pageable pageable) {
+        log.info("Récupération paginée des produits (statut={}, categorieId={}, search={})", statut, categorieId, search);
+        return produitRepository.rechercher(statut != null ? EnumSet.of(statut) : EnumSet.allOf(StatutProduit.class),
+                        categorieId, MotifRecherche.contient(search), pageable)
+                .map(produitMapper::toDto);
     }
 
     @Override

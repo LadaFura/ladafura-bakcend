@@ -1,5 +1,7 @@
 package com.pharmacopee.ladafura.services.impl;
 
+import java.util.EnumSet;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import com.pharmacopee.ladafura.exceptions.ResourceNotFoundException;
 import com.pharmacopee.ladafura.mappers.AdminAvisMapper;
 import com.pharmacopee.ladafura.repository.AvisRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminAvisService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,20 +31,11 @@ public class AdminAvisServiceImpl implements IAdminAvisService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminAvisResponse> getAllAvis(StatutAvis statut, Long pharmacopeeId, Pageable pageable) {
-        log.info("Récupération paginée des avis (statut={}, pharmacopeeId={})", statut, pharmacopeeId);
-        Page<Avis> page;
-        if (statut != null && pharmacopeeId != null) {
-            page = avisRepository.findByPharmacopeeIdAndStatut(pharmacopeeId, statut, pageable);
-        } else if (statut != null) {
-            page = avisRepository.findByStatut(statut, pageable);
-        } else if (pharmacopeeId != null) {
-            page = avisRepository.findByPharmacopeeId(pharmacopeeId, pageable);
-        } else {
-            page = avisRepository.findAll(pageable);
-        }
-
-        return page.map(avisMapper::toDto);
+    public Page<AdminAvisResponse> getAllAvis(StatutAvis statut, Long pharmacopeeId, Integer note, String search, Pageable pageable) {
+        log.info("Récupération paginée des avis (statut={}, pharmacopeeId={}, note={})", statut, pharmacopeeId, note);
+        return avisRepository.rechercher(statut != null ? EnumSet.of(statut) : EnumSet.allOf(StatutAvis.class),
+                        pharmacopeeId, note, MotifRecherche.contient(search), pageable)
+                .map(avisMapper::toDto);
     }
 
     @Override

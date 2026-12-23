@@ -11,7 +11,7 @@ import com.pharmacopee.ladafura.enums.StatutPlante;
 
 public interface IAdminPlanteService {
 
-    Page<AdminPlanteResponse> getAllPlantes(StatutPlante statut, Pageable pageable);
+    Page<AdminPlanteResponse> getAllPlantes(StatutPlante statut, String search, Pageable pageable);
 
     AdminPlanteResponse getPlanteById(Long id);
 

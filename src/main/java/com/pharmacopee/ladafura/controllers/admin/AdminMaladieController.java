@@ -3,6 +3,8 @@ package com.pharmacopee.ladafura.controllers.admin;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladieRequest;
 import com.pharmacopee.ladafura.dto.admin.maladie.AdminMaladieResponse;
+import com.pharmacopee.ladafura.enums.CategorieMaladie;
 import com.pharmacopee.ladafura.services.interfaces.IAdminMaladieService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,12 +39,13 @@ public class AdminMaladieController {
     private final IAdminMaladieService maladieService;
 
     @GetMapping
-    @Operation(summary = "Lister les pathologies avec pagination", description = "Recherche textuelle et pagination des maladies répertoriées.")
+    @Operation(summary = "Lister les pathologies avec pagination", description = "Recherche textuelle et pagination des maladies répertoriées. Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des maladies")
     public ResponseEntity<Page<AdminMaladieResponse>> getAllMaladies(
+            @RequestParam(required = false) CategorieMaladie categorie,
             @RequestParam(required = false) String search,
-            @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(maladieService.getAllMaladies(search, pageable));
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(maladieService.getAllMaladies(categorie, search, pageable));
     }
 
     @GetMapping("/{id}")

@@ -5,6 +5,8 @@ import java.util.List;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,10 +17,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.pharmacopee.ladafura.dto.admin.etude.AdminEtudeRequest;
 import com.pharmacopee.ladafura.dto.admin.etude.AdminEtudeResponse;
+import com.pharmacopee.ladafura.dto.admin.etude.AdminEtudeStatsResponse;
 import com.pharmacopee.ladafura.services.interfaces.IAdminEtudeScientifiqueService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,10 +41,21 @@ public class AdminEtudeScientifiqueController {
     private final IAdminEtudeScientifiqueService etudeService;
 
     @GetMapping
-    @Operation(summary = "Lister toutes les études scientifiques avec pagination", description = "Permet de parcourir l'ensemble des études répertoriées dans la plateforme.")
+    @Operation(summary = "Lister toutes les études scientifiques avec pagination", description = "Permet de parcourir l'ensemble des études répertoriées dans la plateforme. Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des études")
-    public ResponseEntity<Page<AdminEtudeResponse>> getAllEtudes(@ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(etudeService.getAllEtudes(pageable));
+    public ResponseEntity<Page<AdminEtudeResponse>> getAllEtudes(
+            @RequestParam(required = false) Long planteId,
+            @RequestParam(defaultValue = "false") boolean avecDocument,
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(etudeService.getAllEtudes(planteId, avecDocument, search, pageable));
+    }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Statistiques des études", description = "Total, plantes couvertes, études avec document et études des trois dernières années.")
+    @ApiResponse(responseCode = "200", description = "Statistiques calculées")
+    public ResponseEntity<AdminEtudeStatsResponse> getStats() {
+        return ResponseEntity.ok(etudeService.getStats());
     }
 
     @GetMapping("/plante/{planteId}")

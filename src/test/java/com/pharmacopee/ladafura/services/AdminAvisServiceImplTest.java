@@ -1,6 +1,7 @@
 package com.pharmacopee.ladafura.services;
 
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -74,13 +75,13 @@ class AdminAvisServiceImplTest {
     }
 
     @Test
-    @DisplayName("getAllAvis - Filtrage par statut")
+    @DisplayName("getAllAvis - Filtrage par statut, note et texte")
     void getAllAvis_ByStatut() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(avisRepository.findByStatut(StatutAvis.EN_ATTENTE, pageable))
+        when(avisRepository.rechercher(EnumSet.of(StatutAvis.EN_ATTENTE), null, 4, "%danaya%", pageable))
                 .thenReturn(new PageImpl<>(List.of(testAvis)));
 
-        Page<AdminAvisResponse> result = avisService.getAllAvis(StatutAvis.EN_ATTENTE, null, pageable);
+        Page<AdminAvisResponse> result = avisService.getAllAvis(StatutAvis.EN_ATTENTE, null, 4, "danaya", pageable);
 
         assertThat(result).hasSize(1);
         assertThat(result.getContent().get(0).getId()).isEqualTo(1L);
@@ -92,10 +93,10 @@ class AdminAvisServiceImplTest {
     @DisplayName("getAllAvis - Filtrage par pharmacopée")
     void getAllAvis_ByPharmacopee() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(avisRepository.findByPharmacopeeId(5L, pageable))
+        when(avisRepository.rechercher(EnumSet.allOf(StatutAvis.class), 5L, null, "%%", pageable))
                 .thenReturn(new PageImpl<>(List.of(testAvis)));
 
-        Page<AdminAvisResponse> result = avisService.getAllAvis(null, 5L, pageable);
+        Page<AdminAvisResponse> result = avisService.getAllAvis(null, 5L, null, null, pageable);
 
         assertThat(result).hasSize(1);
         assertThat(result.getContent().get(0).getPharmacopeeId()).isEqualTo(5L);
@@ -105,10 +106,10 @@ class AdminAvisServiceImplTest {
     @DisplayName("getAllAvis - Sans filtre (tous les avis)")
     void getAllAvis_All() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(avisRepository.findAll(pageable))
+        when(avisRepository.rechercher(EnumSet.allOf(StatutAvis.class), null, null, "%%", pageable))
                 .thenReturn(new PageImpl<>(List.of(testAvis)));
 
-        Page<AdminAvisResponse> result = avisService.getAllAvis(null, null, pageable);
+        Page<AdminAvisResponse> result = avisService.getAllAvis(null, null, null, null, pageable);
 
         assertThat(result).hasSize(1);
         assertThat(result.getContent().get(0).getId()).isEqualTo(1L);

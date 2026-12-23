@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -71,4 +72,24 @@ public interface CollecteRepository extends JpaRepository<Collecte, Long> {
                                        @Param("statut") StatutCollecte statut,
                                        @Param("query") String query,
                                        Pageable pageable);
+
+    /** Liste de l'administration : filtres cumulés, texte cherché sur toutes les fiches. */
+    @Query("SELECT c FROM Collecte c " +
+            "LEFT JOIN c.agentCollecte a " +
+            "LEFT JOIN c.source s " +
+            "LEFT JOIN c.localisation l " +
+            "WHERE c.statut IN :statuts " +
+            "AND (:motif = '%%' " +
+            "OR LOWER(CONCAT(a.prenom, ' ', a.nom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(a.nom, ' ', a.prenom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(s.prenom, ' ', s.nom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(s.nom, ' ', s.prenom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.region) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.cercle) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.commune) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.localite) LIKE LOWER(:motif) ESCAPE '!')")
+    Page<Collecte> rechercher(
+            @Param("statuts") Collection<StatutCollecte> statuts,
+            @Param("motif") String motif,
+            Pageable pageable);
 }

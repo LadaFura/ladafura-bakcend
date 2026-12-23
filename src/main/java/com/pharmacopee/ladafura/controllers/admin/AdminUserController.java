@@ -3,6 +3,8 @@ package com.pharmacopee.ladafura.controllers.admin;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,13 +44,14 @@ public class AdminUserController {
     private final IAdminUserService userService;
 
     @GetMapping
-    @Operation(summary = "Lister les utilisateurs avec pagination et filtres", description = "Permet de filtrer par rôle (ex: AGENT_COLLECTE, PHARMACOPEE, POPULATION) et par statut (ACTIF, INACTIF, SUSPENDU).")
+    @Operation(summary = "Lister les utilisateurs avec pagination et filtres", description = "Permet de filtrer par rôle (ex: AGENT_COLLECTE, PHARMACOPEE, POPULATION) et par statut (ACTIF, INACTIF, SUSPENDU). Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des utilisateurs récupérée avec succès")
     public ResponseEntity<Page<AdminUserResponse>> getAllUsers(
             @RequestParam(required = false) Role role,
             @RequestParam(required = false) StatutUtilisateur statut,
-            @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(userService.getAllUsers(role, statut, pageable));
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(userService.getAllUsers(role, statut, search, pageable));
     }
 
     @GetMapping("/{id}")

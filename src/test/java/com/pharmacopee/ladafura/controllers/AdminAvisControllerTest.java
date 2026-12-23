@@ -52,10 +52,10 @@ class AdminAvisControllerTest {
                 .build();
 
         Pageable pageable = PageRequest.of(0, 10);
-        when(avisService.getAllAvis(eq(StatutAvis.EN_ATTENTE), eq(null), any(Pageable.class)))
+        when(avisService.getAllAvis(eq(StatutAvis.EN_ATTENTE), eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(response)));
 
-        ResponseEntity<Page<AdminAvisResponse>> result = avisController.getAllAvis(StatutAvis.EN_ATTENTE, null, pageable);
+        ResponseEntity<Page<AdminAvisResponse>> result = avisController.getAllAvis(StatutAvis.EN_ATTENTE, null, null, null, pageable);
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result.getBody()).isNotNull();

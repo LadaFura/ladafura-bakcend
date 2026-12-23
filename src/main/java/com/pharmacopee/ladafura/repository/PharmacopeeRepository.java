@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,4 +68,24 @@ public interface PharmacopeeRepository extends JpaRepository<Pharmacopee, Long> 
     List<Pharmacopee> searchTopByStatutAndKeyword(@Param("statut") StatutPharmacopee statut,
                                                  @Param("keyword") String keyword,
                                                  Pageable pageable);
+
+    /** Liste de l'administration : filtres cumulés, texte cherché sur toutes les fiches. */
+    @Query("SELECT p FROM Pharmacopee p " +
+            "LEFT JOIN p.utilisateur u " +
+            "LEFT JOIN p.localisation l " +
+            "WHERE p.statut IN :statuts " +
+            "AND (:motif = '%%' " +
+            "OR REPLACE(p.telephone, ' ', '') LIKE :motifTelephone ESCAPE '!' " +
+            "OR LOWER(p.nom) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(u.prenom, ' ', u.nom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(u.nom, ' ', u.prenom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.region) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.cercle) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.commune) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(l.localite) LIKE LOWER(:motif) ESCAPE '!')")
+    Page<Pharmacopee> rechercher(
+            @Param("statuts") Collection<StatutPharmacopee> statuts,
+            @Param("motif") String motif,
+            @Param("motifTelephone") String motifTelephone,
+            Pageable pageable);
 }

@@ -10,7 +10,7 @@ import com.pharmacopee.ladafura.enums.StatutCollecte;
 
 public interface IAdminCollecteService {
 
-    Page<AdminCollecteSummaryResponse> getAllCollectes(StatutCollecte statut, Pageable pageable);
+    Page<AdminCollecteSummaryResponse> getAllCollectes(StatutCollecte statut, String search, Pageable pageable);
 
     AdminCollecteDetailResponse getCollecteById(Long id);
 
