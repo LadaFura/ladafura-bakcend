@@ -19,6 +19,19 @@ public interface DisponibiliteProduitRepository extends JpaRepository<Disponibil
 
     Page<DisponibiliteProduit> findByPharmacopeeIdAndDisponible(Long pharmacopeeId, Boolean disponible, Pageable pageable);
 
+    /** Une quantité absente compte comme une rupture, comme dans la synthèse du stock. */
+    @org.springframework.data.jpa.repository.Query("SELECT d FROM DisponibiliteProduit d WHERE d.pharmacopee.id = :pharmacopeeId AND d.disponible IN :disponibilites AND COALESCE(d.quantiteStock, 0) <= 0")
+    Page<DisponibiliteProduit> findEnRupture(
+            @org.springframework.data.repository.query.Param("pharmacopeeId") Long pharmacopeeId,
+            @org.springframework.data.repository.query.Param("disponibilites") List<Boolean> disponibilites,
+            Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("SELECT d FROM DisponibiliteProduit d WHERE d.pharmacopee.id = :pharmacopeeId AND d.disponible IN :disponibilites AND d.quantiteStock > 0")
+    Page<DisponibiliteProduit> findEnStock(
+            @org.springframework.data.repository.query.Param("pharmacopeeId") Long pharmacopeeId,
+            @org.springframework.data.repository.query.Param("disponibilites") List<Boolean> disponibilites,
+            Pageable pageable);
+
     /**
      * Produits d'une pharmacopée, filtres facultatifs (null = pas de filtre).
      * Catégorie en jointure externe : un produit sans catégorie reste listé quand aucune catégorie n'est demandée.

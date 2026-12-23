@@ -66,6 +66,29 @@ class PharmacopeeStockLectureTest {
     }
 
     @Test
+    @DisplayName("GET /stock?enRupture=true - ne renvoie que les produits épuisés")
+    void stocksEnRupture() {
+        pharmacopeeCourante();
+        when(disponibiliteProduitRepository.findEnRupture(PHARMACOPEE_ID, List.of(true, false), PAGE))
+                .thenReturn(new PageImpl<>(List.of(fiche)));
+
+        assertThat(service.getStocks(null, true, PAGE).getContent())
+                .singleElement().satisfies(stock -> assertThat(stock.isEnRupture()).isTrue());
+    }
+
+    @Test
+    @DisplayName("GET /stock?disponible=true&enRupture=false - combine la mise en vente et le stock")
+    void stocksEnVenteEtEnStock() {
+        pharmacopeeCourante();
+        DisponibiliteProduit enStock = DisponibiliteProduit.builder().id(51L).produit(produit).quantiteStock(4).build();
+        when(disponibiliteProduitRepository.findEnStock(PHARMACOPEE_ID, List.of(true), PAGE))
+                .thenReturn(new PageImpl<>(List.of(enStock)));
+
+        assertThat(service.getStocks(true, false, PAGE).getContent())
+                .singleElement().satisfies(stock -> assertThat(stock.getQuantiteStock()).isEqualTo(4));
+    }
+
+    @Test
     @DisplayName("GET /stock/{produitId} - renvoie la photo du produit du catalogue")
     void photoDuProduit() {
         pharmacopeeCourante();

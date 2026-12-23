@@ -127,7 +127,7 @@ class SchemaMigrationIntegrationTest {
         em.flush();
 
         Set<String> permissionsA = rolePharmacopeePermissionRepository.findCodesPermissionsEffectives(vendeur.getId(), pharmacopeeA.getId());
-        assertThat(permissionsA).contains("VENTES_CREER").doesNotContain("ROLES_GERER", "MEMBRES_GERER");
+        assertThat(permissionsA).contains("VENTES_CREER", "VENTES_REMISE").doesNotContain("ROLES_GERER", "MEMBRES_GERER");
         assertThat(rolePharmacopeePermissionRepository.findCodesPermissionsEffectives(vendeur.getId(), pharmacopeeB.getId())).isEmpty();
 
         membre.setStatut(StatutMembre.SUSPENDU);

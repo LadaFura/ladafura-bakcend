@@ -57,11 +57,16 @@ public class PharmacopeeStockServiceImpl implements IPharmacopeeStockService {
     @Transactional(readOnly = true)
     public Page<PharmacopeeStockResponse> getStocks(Boolean disponible, Boolean enRupture, Pageable pageable) {
         Pharmacopee pharmacopee = contexteService.verifierPermission(IPharmacopeeContexteService.STOCK_CONSULTER).pharmacopee();
-        log.info("Consultation paginée des stocks pour la pharmacopée ID {} (disponible={})",
-                pharmacopee.getId(), disponible);
+        log.info("Consultation paginée des stocks pour la pharmacopée ID {} (disponible={}, enRupture={})",
+                pharmacopee.getId(), disponible, enRupture);
 
         Page<DisponibiliteProduit> page;
-        if (disponible != null) {
+        if (enRupture != null) {
+            List<Boolean> disponibilites = disponible != null ? List.of(disponible) : List.of(true, false);
+            page = enRupture
+                    ? disponibiliteProduitRepository.findEnRupture(pharmacopee.getId(), disponibilites, pageable)
+                    : disponibiliteProduitRepository.findEnStock(pharmacopee.getId(), disponibilites, pageable);
+        } else if (disponible != null) {
             page = disponibiliteProduitRepository.findByPharmacopeeIdAndDisponible(pharmacopee.getId(), disponible, pageable);
         } else {
             page = disponibiliteProduitRepository.findByPharmacopeeId(pharmacopee.getId(), pageable);

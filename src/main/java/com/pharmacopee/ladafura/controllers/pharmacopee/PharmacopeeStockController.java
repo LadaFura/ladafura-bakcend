@@ -41,7 +41,7 @@ public class PharmacopeeStockController {
 
     @GetMapping
     @Operation(summary = "Lister les stocks et disponibilités de l'officine",
-               description = "Renvoie la liste paginée de l'inventaire avec filtrage possible par état de disponibilité.")
+               description = "Renvoie la liste paginée de l'inventaire avec filtrage possible par mise en vente (disponible) et par rupture (enRupture : true pour les produits épuisés, false pour ceux en stock).")
     @ApiResponse(responseCode = "200", description = "Inventaire des stocks récupéré avec succès")
     public ResponseEntity<Page<PharmacopeeStockResponse>> getStocks(
             @RequestParam(required = false) Boolean disponible,
