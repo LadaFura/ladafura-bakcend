@@ -1,5 +1,8 @@
 package com.pharmacopee.ladafura.dto.admin.maladie;
 
+import com.pharmacopee.ladafura.enums.CategorieMaladie;
+import com.pharmacopee.ladafura.enums.GraviteMaladie;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +22,9 @@ public class AdminMaladieResponse {
     private Long id;
     private String nom;
     private String description;
+    private CategorieMaladie categorie;
+    private GraviteMaladie gravite;
+    private List<String> symptomes;
     private Integer nbPlantes;
 
     @Builder.Default

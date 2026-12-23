@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.services.impl;
 
+import java.time.Year;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -12,11 +13,13 @@ import com.pharmacopee.ladafura.Models.EtudeScientifique;
 import com.pharmacopee.ladafura.Models.Plante;
 import com.pharmacopee.ladafura.dto.admin.etude.AdminEtudeRequest;
 import com.pharmacopee.ladafura.dto.admin.etude.AdminEtudeResponse;
+import com.pharmacopee.ladafura.dto.admin.etude.AdminEtudeStatsResponse;
 import com.pharmacopee.ladafura.exceptions.ResourceNotFoundException;
 import com.pharmacopee.ladafura.mappers.AdminEtudeMapper;
 import com.pharmacopee.ladafura.repository.EtudeScientifiqueRepository;
 import com.pharmacopee.ladafura.repository.PlanteRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminEtudeScientifiqueService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,15 +30,18 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 public class AdminEtudeScientifiqueServiceImpl implements IAdminEtudeScientifiqueService {
 
+    /** Une étude est récente si elle a au plus trois ans. */
+    private static final int ANNEES_RECENTES = 3;
+
     private final EtudeScientifiqueRepository etudeScientifiqueRepository;
     private final PlanteRepository planteRepository;
     private final AdminEtudeMapper etudeMapper;
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminEtudeResponse> getAllEtudes(Pageable pageable) {
-        log.info("Récupération paginée de toutes les études scientifiques");
-        return etudeScientifiqueRepository.findAll(pageable)
+    public Page<AdminEtudeResponse> getAllEtudes(Long planteId, boolean avecDocument, String search, Pageable pageable) {
+        log.info("Récupération paginée des études (planteId={}, avecDocument={}, search={})", planteId, avecDocument, search);
+        return etudeScientifiqueRepository.rechercher(planteId, avecDocument, MotifRecherche.contient(search), pageable)
                 .map(etudeMapper::toDto);
     }
 
@@ -105,5 +111,16 @@ public class AdminEtudeScientifiqueServiceImpl implements IAdminEtudeScientifiqu
                 .orElseThrow(() -> new ResourceNotFoundException("Étude Scientifique", "id", id));
 
         etudeScientifiqueRepository.delete(etude);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminEtudeStatsResponse getStats() {
+        return AdminEtudeStatsResponse.builder()
+                .total(etudeScientifiqueRepository.count())
+                .plantesCouvertes(etudeScientifiqueRepository.countPlantesCouvertes())
+                .avecDocument(etudeScientifiqueRepository.countAvecDocument())
+                .recents(etudeScientifiqueRepository.countByAnneeGreaterThanEqual(Year.now().getValue() - ANNEES_RECENTES))
+                .build();
     }
 }

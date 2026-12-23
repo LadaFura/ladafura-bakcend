@@ -13,7 +13,7 @@ import com.pharmacopee.ladafura.enums.StatutUtilisateur;
 
 public interface IAdminUserService {
 
-    Page<AdminUserResponse> getAllUsers(Role role, StatutUtilisateur statut, Pageable pageable);
+    Page<AdminUserResponse> getAllUsers(Role role, StatutUtilisateur statut, String search, Pageable pageable);
 
     AdminUserResponse getUserById(Long id);
 

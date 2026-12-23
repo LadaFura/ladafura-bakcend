@@ -13,7 +13,7 @@ import com.pharmacopee.ladafura.enums.StatutProduit;
 
 public interface IAdminProduitService {
 
-    Page<AdminProduitResponse> getAllProduits(StatutProduit statut, Long categorieId, Pageable pageable);
+    Page<AdminProduitResponse> getAllProduits(StatutProduit statut, Long categorieId, String search, Pageable pageable);
 
     AdminProduitResponse getProduitById(Long id);
 

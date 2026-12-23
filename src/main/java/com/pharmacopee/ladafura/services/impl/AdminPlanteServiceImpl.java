@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.services.impl;
 
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 
@@ -24,6 +25,7 @@ import com.pharmacopee.ladafura.repository.MaladieRepository;
 import com.pharmacopee.ladafura.repository.PlanteRepository;
 import com.pharmacopee.ladafura.repository.VertuDeLaPlanteRepository;
 import com.pharmacopee.ladafura.services.interfaces.IAdminPlanteService;
+import com.pharmacopee.ladafura.services.support.MotifRecherche;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,13 +43,11 @@ public class AdminPlanteServiceImpl implements IAdminPlanteService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AdminPlanteResponse> getAllPlantes(StatutPlante statut, Pageable pageable) {
-        log.info("Récupération paginée des plantes (statut={})", statut);
-        Page<Plante> page = (statut != null)
-                ? planteRepository.findByStatut(statut, pageable)
-                : planteRepository.findAll(pageable);
-
-        return page.map(planteMapper::toDto);
+    public Page<AdminPlanteResponse> getAllPlantes(StatutPlante statut, String search, Pageable pageable) {
+        log.info("Récupération paginée des plantes (statut={}, search={})", statut, search);
+        return planteRepository.rechercher(statut != null ? EnumSet.of(statut) : EnumSet.allOf(StatutPlante.class),
+                        MotifRecherche.contient(search), pageable)
+                .map(planteMapper::toDto);
     }
 
     @Override

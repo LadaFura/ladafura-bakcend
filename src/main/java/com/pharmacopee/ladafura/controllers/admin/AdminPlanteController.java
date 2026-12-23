@@ -3,6 +3,8 @@ package com.pharmacopee.ladafura.controllers.admin;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -40,12 +42,13 @@ public class AdminPlanteController {
     private final IAdminPlanteService planteService;
 
     @GetMapping
-    @Operation(summary = "Lister les plantes médicinales avec pagination", description = "Filtrage optionnel par statut (BROUILLON, EN_ATTENTE, VALIDE, REJETE, ARCHIVE).")
+    @Operation(summary = "Lister les plantes médicinales avec pagination", description = "Filtrage optionnel par statut (BROUILLON, EN_ATTENTE, VALIDE, REJETE, ARCHIVE). Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des plantes médicinales")
     public ResponseEntity<Page<AdminPlanteResponse>> getAllPlantes(
             @RequestParam(required = false) StatutPlante statut,
-            @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(planteService.getAllPlantes(statut, pageable));
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(planteService.getAllPlantes(statut, search, pageable));
     }
 
     @GetMapping("/{id}")

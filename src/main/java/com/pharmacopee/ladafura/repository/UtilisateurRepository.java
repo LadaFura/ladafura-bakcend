@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,4 +54,21 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
     long countByRole(Role role);
 
     long countByStatut(StatutUtilisateur statut);
+
+    /** Liste de l'administration : filtres cumulés, texte cherché sur toutes les fiches. */
+    @Query("SELECT u FROM Utilisateur u " +
+            "WHERE u.role IN :roles " +
+            "AND u.statut IN :statuts " +
+            "AND (:motif = '%%' " +
+            "OR REPLACE(u.telephone, ' ', '') LIKE :motifTelephone ESCAPE '!' " +
+            "OR REPLACE(u.identifiantTelephone, ' ', '') LIKE :motifTelephone ESCAPE '!' " +
+            "OR LOWER(CONCAT(u.prenom, ' ', u.nom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(u.nom, ' ', u.prenom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(u.email) LIKE LOWER(:motif) ESCAPE '!')")
+    Page<Utilisateur> rechercher(
+            @Param("roles") Collection<Role> roles,
+            @Param("statuts") Collection<StatutUtilisateur> statuts,
+            @Param("motif") String motif,
+            @Param("motifTelephone") String motifTelephone,
+            Pageable pageable);
 }

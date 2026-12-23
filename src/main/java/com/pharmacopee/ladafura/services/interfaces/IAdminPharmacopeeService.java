@@ -12,7 +12,7 @@ import com.pharmacopee.ladafura.enums.StatutPharmacopee;
 
 public interface IAdminPharmacopeeService {
 
-    Page<AdminPharmacopeeSummaryResponse> getAllPharmacopees(StatutPharmacopee statut, Pageable pageable);
+    Page<AdminPharmacopeeSummaryResponse> getAllPharmacopees(StatutPharmacopee statut, String search, Pageable pageable);
 
     AdminPharmacopeeDetailResponse getPharmacopeeById(Long id);
 

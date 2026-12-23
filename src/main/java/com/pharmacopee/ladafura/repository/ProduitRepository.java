@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,4 +50,21 @@ public interface ProduitRepository extends JpaRepository<Produit, Long> {
     List<Produit> searchTopByStatutAndKeyword(@Param("statut") StatutProduit statut,
                                              @Param("keyword") String keyword,
                                              Pageable pageable);
+
+    /** Liste de l'administration : filtres cumulés, texte cherché sur toutes les fiches. */
+    @Query("SELECT p FROM Produit p " +
+            "LEFT JOIN p.categorie c " +
+            "WHERE p.statut IN :statuts " +
+            "AND (:categorieId IS NULL " +
+            "OR c.id = :categorieId) " +
+            "AND (:motif = '%%' " +
+            "OR LOWER(p.nom) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(p.description) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(p.forme) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(c.nom) LIKE LOWER(:motif) ESCAPE '!')")
+    Page<Produit> rechercher(
+            @Param("statuts") Collection<StatutProduit> statuts,
+            @Param("categorieId") Long categorieId,
+            @Param("motif") String motif,
+            Pageable pageable);
 }

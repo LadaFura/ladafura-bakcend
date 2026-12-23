@@ -3,6 +3,8 @@ package com.pharmacopee.ladafura.controllers.admin;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,12 +37,13 @@ public class AdminCollecteController {
     private final IAdminCollecteService collecteService;
 
     @GetMapping
-    @Operation(summary = "Lister les fiches de collecte terrain", description = "Filtrage optionnel par statut (BROUILLON, SOUMISE, EN_EXAMEN, VALIDEE, REJETEE).")
+    @Operation(summary = "Lister les fiches de collecte terrain", description = "Filtrage optionnel par statut (BROUILLON, SOUMISE, EN_EXAMEN, VALIDEE, REJETEE). Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des fiches de collecte")
     public ResponseEntity<Page<AdminCollecteSummaryResponse>> getAllCollectes(
             @RequestParam(required = false) StatutCollecte statut,
-            @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(collecteService.getAllCollectes(statut, pageable));
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(collecteService.getAllCollectes(statut, search, pageable));
     }
 
     @GetMapping("/stats")

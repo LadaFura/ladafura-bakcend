@@ -1,5 +1,6 @@
 package com.pharmacopee.ladafura.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -50,4 +51,26 @@ public interface AvisRepository extends JpaRepository<Avis, Long> {
 
     @Query("SELECT COUNT(a) FROM Avis a WHERE a.pharmacopee.id = :pharmacopeeId AND a.statut = :statut AND a.note = :note")
     long countByPharmacopeeIdAndStatutAndNote(@Param("pharmacopeeId") Long pharmacopeeId, @Param("statut") StatutAvis statut, @Param("note") Integer note);
+
+    /** Liste de l'administration : filtres cumulés, texte cherché sur toutes les fiches. */
+    @Query("SELECT a FROM Avis a " +
+            "LEFT JOIN a.utilisateur u " +
+            "LEFT JOIN a.pharmacopee p " +
+            "WHERE a.statut IN :statuts " +
+            "AND (:pharmacopeeId IS NULL " +
+            "OR p.id = :pharmacopeeId) " +
+            "AND (:note IS NULL " +
+            "OR a.note = :note) " +
+            "AND (:motif = '%%' " +
+            "OR LOWER(a.commentaire) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(p.nom) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(u.prenom, ' ', u.nom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(CONCAT(u.nom, ' ', u.prenom)) LIKE LOWER(:motif) ESCAPE '!' " +
+            "OR LOWER(u.email) LIKE LOWER(:motif) ESCAPE '!')")
+    Page<Avis> rechercher(
+            @Param("statuts") Collection<StatutAvis> statuts,
+            @Param("pharmacopeeId") Long pharmacopeeId,
+            @Param("note") Integer note,
+            @Param("motif") String motif,
+            Pageable pageable);
 }

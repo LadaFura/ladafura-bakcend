@@ -3,6 +3,8 @@ package com.pharmacopee.ladafura.controllers.admin;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,13 +37,15 @@ public class AdminAvisController {
     private final IAdminAvisService avisService;
 
     @GetMapping
-    @Operation(summary = "Lister les avis clients avec pagination et filtres", description = "Filtrage par statut d'avis (EN_ATTENTE, PUBLIE, REJETE, MASQUE) et par pharmacopée.")
+    @Operation(summary = "Lister les avis clients avec pagination et filtres", description = "Filtrage par statut d'avis (EN_ATTENTE, PUBLIE, REJETE, MASQUE) et par pharmacopée. Le paramètre `search` cherche dans toutes les fiches, sans tenir compte des majuscules.")
     @ApiResponse(responseCode = "200", description = "Liste paginée des avis")
     public ResponseEntity<Page<AdminAvisResponse>> getAllAvis(
             @RequestParam(required = false) StatutAvis statut,
             @RequestParam(required = false) Long pharmacopeeId,
-            @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(avisService.getAllAvis(statut, pharmacopeeId, pageable));
+            @RequestParam(required = false) Integer note,
+            @RequestParam(required = false) String search,
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(avisService.getAllAvis(statut, pharmacopeeId, note, search, pageable));
     }
 
     @PatchMapping("/{id}/moderate")
